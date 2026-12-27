@@ -14,17 +14,18 @@
     { id: "handset",  name: "Handset",      thumb: "t-hands" },
     { id: "seconds",  name: "Seconds hand", thumb: "t-sec" },
     { id: "gmthand",  name: "GMT hand",     thumb: "t-gmt",
-      requiresWindow: "gmt",   /* only applies while the movement lists "gmt" in windows: */
-      naNote: "GMT hands come with a GMT movement — choose the Seiko NH34 above to pick one." },
+      requiresWindow: "gmt" },   /* only applies while the movement lists "gmt" in windows: */
     { id: "datewheel", name: "Date wheel",  thumb: "t-dw",
-      requiresWindow: ["date", "daydate"],   /* only with a date or day-date movement */
-      naLabel: "Needs a date movement",
-      naNote: "Date wheels only apply to movements with a date — choose the NH35, NH36 or NH34 above to pick one." }
+      requiresWindow: ["date", "daydate"] }   /* only with a date or day-date movement */
   ];
 
   /* default = the watch from the films */
   var state = { case: 0, band: 0, movement: 0, dial: 0, handset: 0, seconds: Math.max(0, PARTS.seconds.findIndex(function (p) { return p.matchesHandset; })), gmthand: 0, datewheel: 0 };
   var filters = { case: null, band: null, movement: null, dial: null, handset: null, seconds: null, gmthand: null, datewheel: null };
+
+  /* "Start over" returns here */
+  function copyState(s) { var o = {}; for (var k in s) o[k] = s[k]; return o; }
+  var DEFAULT = copyState(state);
 
   function part(cat) { return PARTS[cat][state[cat]]; }
 
@@ -46,9 +47,6 @@
   function movHasWindow(mov, req) {
     var have = (mov && mov.windows) || [];
     return [].concat(req).some(function (w) { return have.indexOf(w) >= 0; });
-  }
-  function naLabel(cat) {
-    return cat.naLabel || ("Needs a " + [].concat(cat.requiresWindow).join(" / ").toUpperCase() + " movement");
   }
 
   /* ── compatibility engine ────────────────────────────
@@ -236,88 +234,58 @@
     });
   }
 
-  /* card registry: one entry per rendered card; groups list several part indices */
-  var CARDREG = {};
-  /* section registry: one element trio per category, for availability greying */
-  var SECS = {};
-  function updateAvailability() {
-    CATS.forEach(function (cat) {
-      if (!cat.requiresWindow) return;
-      var reg = SECS[cat.id];
-      if (!reg) return;
-      var ok = catAvailable(cat);
-      reg.sec.classList.toggle("is-na", !ok);
-      reg.tog.disabled = !ok;
-      reg.inner.inert = !ok || reg.sec.classList.contains("is-collapsed");
-    });
-  }
-  function updateCards() {
-    CATS.forEach(function (cat) {
-      var parts = PARTS[cat.id], sel = state[cat.id];
-      var plans = parts.map(function (p, i) {
-        return i === sel ? null : planChoice(cat.id, i);              /* selected never greys */
-      });
-      var reasons = plans.map(function (pl) { return pl && pl.err ? pl.err : null; });
-      var hints = plans.map(function (pl) {                          /* "picking this also swaps …" */
-        return pl && !pl.err && pl.swaps.length ? "Also switches " + swapText(pl.swaps) : null;
-      });
-      (CARDREG[cat.id] || []).forEach(function (reg) {
-        var el = reg.el;
-        var selectedHere = reg.members.indexOf(sel) >= 0;
-        var activeIdx = selectedHere ? sel : reg.members[0];
-        var active = parts[activeIdx];
-        el.setAttribute("data-i", activeIdx);
-        el.setAttribute("aria-pressed", String(selectedHere));
-        /* variant groups: refresh face + dots */
-        if (reg.members.length > 1) {
-          el.querySelector(".card-price").textContent = priceChip(active);
-          el.querySelector(".card-name").textContent = active.name;
-          el.querySelector(".card-vendor").textContent = active.vendor + (active.note ? " · " + active.note : "");
-          if (!el.querySelector(".thumb-dynamic"))
-            el.querySelector(".card-thumb").style.backgroundImage = "url('" + active.img + "')";
-          reg.dots.forEach(function (dot) {
-            var di = +dot.getAttribute("data-i");
-            dot.setAttribute("aria-pressed", String(di === sel));
-            var r = reasons[di];
-            dot.classList.toggle("is-off", !!r);
-            if (r) dot.setAttribute("title", r); else dot.removeAttribute("title");
-          });
-        }
-        /* grey the card when every part it represents conflicts */
-        var allOff = reg.members.every(function (i) { return !!reasons[i]; });
-        var why = reasons[activeIdx] && reg.members.every(function (i) { return !!reasons[i]; })
-          ? reasons[activeIdx] : (allOff ? reasons[reg.members[0]] : null);
-        el.classList.toggle("is-off", allOff);
-        if (allOff) { el.setAttribute("aria-disabled", "true"); el.setAttribute("title", why || ""); }
-        else { el.removeAttribute("aria-disabled"); el.removeAttribute("title"); }
-        var whyEl = el.querySelector(".card-why");
-        var whyText = allOff ? (why || "") : (reg.members.length === 1 && reasons[reg.members[0]] ? reasons[reg.members[0]] : "");
-        var hint = !whyText && !reasons[activeIdx] ? hints[activeIdx] : null;
-        whyEl.textContent = whyText || hint || "";
-        whyEl.classList.toggle("is-swap", !!hint);
-      });
-      sortCards(cat.id);
-    });
-  }
+  /* ── steps ───────────────────────────────────────────
+     The panel shows one step at a time. A step holds one or more
+     categories; the second and later ones appear as sub-tabs and only
+     while they apply (catAvailable). CATS keeps its own order because the
+     auto-swap planner depends on it. STEPS only decides what is shown. */
+  var STEPS = [
+    { id: "case",     name: "Case",     cats: ["case"] },
+    { id: "strap",    name: "Strap",    cats: ["band"] },
+    { id: "movement", name: "Movement", cats: ["movement", "datewheel"] },
+    { id: "dial",     name: "Dial",     cats: ["dial"] },
+    { id: "hands",    name: "Hands",    cats: ["handset", "seconds", "gmthand"] },
+    { id: "review",   name: "Review",   cats: [] }
+  ];
+  /* heading + one line of help per category (tab: label on the sub-tab) */
+  var COPY = {
+    "case":    { title: "Choose the case",         sub: "Sets the size and the character. Straps that don’t fit it are swapped for you." },
+    band:      { title: "Choose the strap",        sub: "Bracelets and straps made for the case you picked." },
+    movement:  { title: "Choose the movement",     sub: "The heart of the watch. It decides the date, the sweep and which hands fit.", tab: "Movement" },
+    datewheel: { title: "Choose the date wheel",   sub: "The disc behind the date window. Match it to the dial, or let it stand out.", tab: "Date wheel" },
+    dial:      { title: "Choose the dial",         sub: "The face of the watch. This is where most of the personality lives." },
+    handset:   { title: "Choose the hands",        sub: "Hour and minute hands, cut for the movement you picked.", tab: "Hour & minute" },
+    seconds:   { title: "Choose the seconds hand", sub: "Keep the one your handset ships with, or give it a contrasting sweep.", tab: "Seconds" },
+    gmthand:   { title: "Choose the GMT hand",     sub: "The fourth hand. It tracks a second time zone.", tab: "GMT" }
+  };
+  var REVIEW = "review";
+  var view = "case";                       /* a category id, or REVIEW */
+  var onlyFits = true;                     /* "Fits only" / "All" */
 
-  /* move selectable cards to the front of their grid, greyed ones to the back.
-     Within each half the original order (featured first, then data order) is kept. */
-  function sortCards(catId) {
-    var regs = CARDREG[catId] || [];
-    if (!regs.length) return;
-    var grid = regs[0].el.parentNode;
-    if (!grid) return;
-    var want = regs.filter(function (r) { return !r.el.classList.contains("is-off"); })
-      .concat(regs.filter(function (r) { return r.el.classList.contains("is-off"); }))
-      .map(function (r) { return r.el; });
-    var have = [].slice.call(grid.children);
-    if (want.every(function (el, i) { return have[i] === el; })) return;   /* already in order */
-    var focused = document.activeElement;
-    want.forEach(function (el) { grid.appendChild(el); });
-    if (focused && grid.contains(focused) && document.activeElement !== focused)
-      focused.focus({ preventScroll: true });
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
   }
-  function refreshCompat() { updateCards(); }
+  function stepOf(v) {
+    return STEPS.filter(function (s) { return v === REVIEW ? s.id === REVIEW : s.cats.indexOf(v) >= 0; })[0];
+  }
+  function openCats(step) {
+    return step.cats.filter(function (id) { return catAvailable(catById(id)); });
+  }
+  /* every stop on the way through, in order: case, band, … review */
+  function route() {
+    var r = [];
+    STEPS.forEach(function (s) { r = r.concat(s.id === REVIEW ? [REVIEW] : openCats(s)); });
+    return r;
+  }
+  function viewLabel(v) {
+    if (v === REVIEW) return "Review";
+    var s = stepOf(v);
+    return s.cats[0] === v ? s.name : COPY[v].tab;
+  }
 
   /* ── preview stack (z-order from LAYERS, per-part override) ── */
   function fmtPrice(v) { return (typeof PRICING !== "undefined" ? PRICING.currency : "$") + v; }
@@ -337,19 +305,27 @@
     return sp.img;
   }
   function z(catKey, p) { return (p && p.layer != null) ? p.layer : LAYERS[catKey]; }
+  /* swap a layer's image, with a short fade so the change is noticed */
+  function setSrc(img, src) {
+    if (img.getAttribute("src") === src) return;
+    var first = !img.getAttribute("src");
+    img.src = src;
+    if (!first && img.animate && !window.matchMedia("(prefers-reduced-motion:reduce)").matches)
+      img.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+  }
   function setLayer(id, catKey) {
     var p = part(catKey), img = document.getElementById(id);
-    img.src = p.img;
+    setSrc(img, p.img);
     img.style.zIndex = z(catKey, p);
   }
-  var MINI = null;   /* mirror imgs for the mobile mini-bar, built at init */
+  var MINI = null;   /* mirror imgs for the bottom-bar preview on phones, built at init */
   function applyPreview() {
     setLayer("ly-case", "case");
     setLayer("ly-band", "band");
     setLayer("ly-mov", "movement");
     setLayer("ly-dial", "dial");
     setLayer("ly-hands", "handset");
-    document.getElementById("ly-sec").src = secondsImg();
+    setSrc(document.getElementById("ly-sec"), secondsImg());
     document.getElementById("sec-rot").style.zIndex = z("seconds", part("seconds"));
 
     var mov = part("movement");
@@ -364,19 +340,18 @@
     }).filter(Boolean);
     [0, 1].forEach(function (i) {
       var img = document.getElementById("ly-ovl" + (i + 1));
-      if (ovls[i]) { img.src = ovls[i].src; img.style.zIndex = ovls[i].z; img.style.display = ""; }
+      if (ovls[i]) { setSrc(img, ovls[i].src); img.style.zIndex = ovls[i].z; img.style.display = ""; }
       else { img.removeAttribute("src"); img.style.display = "none"; }
     });
 
-    /* mirror every layer into the mobile mini-bar */
+    /* mirror every layer into the bottom-bar preview */
     if (MINI) ["ly-case", "ly-band", "ly-mov", "ly-dial", "ly-ovl1", "ly-ovl2", "ly-hands", "ly-sec"].forEach(function (id) {
       var srcEl = document.getElementById(id), m = MINI[id];
       if (!m) return;
       if (srcEl.getAttribute("src") && srcEl.style.display !== "none") {
         m.src = srcEl.src;
         m.style.display = "";
-        m.style.zIndex = srcEl.style.zIndex || getComputedStyle(srcEl.parentElement === m.parentElement ? srcEl : srcEl).zIndex;
-        if (id !== "ly-sec") m.style.zIndex = srcEl.style.zIndex;
+        m.style.zIndex = (id === "ly-sec" ? srcEl.parentElement : srcEl).style.zIndex;
       } else { m.removeAttribute("src"); m.style.display = "none"; }
     });
 
@@ -384,7 +359,8 @@
     var bps = mov.bps || 6;
     document.getElementById("sec-rot").style.animationTimingFunction = "steps(" + (60 * bps) + ")";
 
-    document.getElementById("stage-spec").textContent = mov.name + " — " + mov.spec;
+    spreadLayers();
+    renderPlate();
   }
 
   /* start the sweep at the real current second, like a watch on the wrist */
@@ -451,37 +427,28 @@
   /* ── apply everything ────────────────────────────── */
   function apply() {
     applyPreview();
-    refreshCompat();
-    updateAvailability();
+    renderPanel();
 
-    CATS.forEach(function (cat) {
-      var cur = document.getElementById("cur-" + cat.id);
-      if (cur) cur.textContent = catAvailable(cat) ? part(cat.id).name
-        : naLabel(cat);
+    var issues = selectionConflicts();
+    var fit = document.getElementById("fit-status");
+    fit.textContent = issues.length ? issues[0] : "Every part fits";
+    fit.classList.toggle("is-no", issues.length > 0);
+
+    var total = 0, count = 0;
+    CATS.forEach(function (c) {
+      total += priceOf(c.id);
+      if (catAvailable(c) && !part(c.id).matchesHandset) count++;
     });
-
-    var total = 0;
-    CATS.forEach(function (c) { total += priceOf(c.id); });
-    var totalEl = document.getElementById("est-total");
-    if (totalEl) totalEl.textContent = fmtPrice(total);
-    var mt = document.getElementById("mini-total");
-    if (mt) mt.textContent = fmtPrice(total);
-    var st = document.getElementById("stage-total");
-    if (st && st.textContent !== fmtPrice(total)) {
-      var first = st.textContent === "—";
-      st.textContent = fmtPrice(total);
-      if (!first) {                                   /* brief gold flash when the price changes */
-        st.classList.remove("bump"); void st.offsetWidth; st.classList.add("bump");
-      }
+    var tot = document.getElementById("est-total"), was = tot.textContent;
+    tot.textContent = fmtPrice(total);
+    if (was !== "—" && was !== tot.textContent) {     /* brief gold flash when the price changes */
+      tot.classList.remove("bump"); void tot.offsetWidth; tot.classList.add("bump");
     }
-    var noteEl = document.getElementById("est-note");
-    if (noteEl && typeof PRICING !== "undefined") noteEl.textContent = PRICING.note;
+    document.getElementById("est-count").textContent = count + " parts";
+    if (typeof PRICING !== "undefined") document.getElementById("est-note").textContent = PRICING.note;
 
     var code = encode(state);
     document.getElementById("build-code").textContent = code;
-
-    var incThumb = document.querySelector('.card[data-cat="seconds"] .thumb-dynamic');
-    if (incThumb) incThumb.style.backgroundImage = "url('" + (part("handset").includedSeconds || PARTS.seconds[0].img) + "')";
 
     var lines = [];
     CATS.forEach(function (c) {
@@ -499,230 +466,563 @@
     if (history.replaceState) history.replaceState(null, "", "#" + code);
   }
 
-  /* ── catalogue ui with filters ───────────────────── */
-  function buildUI() {
-    var host = document.getElementById("categories");
-    CATS.forEach(function (cat) {
-      var parts = PARTS[cat.id];
-      var sec = document.createElement("section");
-      sec.className = "cat";
-      sec.innerHTML =
-        '<div class="cat-head">' +
-        '<button type="button" class="cat-toggle" aria-expanded="true" aria-controls="body-' + cat.id + '">' +
-        '<i class="caret" aria-hidden="true"></i>' +
-        '<span class="cat-name">' + cat.name + ' <span class="cat-count">' + parts.length + '</span></span>' +
-        '</button>' +
-        '<span class="cat-current" id="cur-' + cat.id + '"></span></div>' +
-        '<div class="cat-body" id="body-' + cat.id + '"><div class="cat-body-inner"></div></div>';
-      var inner = sec.querySelector(".cat-body-inner");
-      var tog = sec.querySelector(".cat-toggle");
-      var swapNote = document.createElement("p");
-      swapNote.className = "cat-swap";
-      swapNote.setAttribute("aria-live", "polite");
-      inner.appendChild(swapNote);
-      SECS[cat.id] = { sec: sec, inner: inner, tog: tog, swap: swapNote };
-      tog.addEventListener("click", function () {
-        var collapsed = sec.classList.toggle("is-collapsed");
-        tog.setAttribute("aria-expanded", String(!collapsed));
-        inner.inert = collapsed || sec.classList.contains("is-na");   /* hidden parts leave the tab order */
+  /* ── part cards ──────────────────────────────────────
+     One card per colour group (parts sharing group:), or per part. Cards
+     are rebuilt whenever the build changes. */
+  function cardUnits(catId) {
+    var parts = PARTS[catId], seen = {}, units = [];
+    parts.map(function (p, i) { return { p: p, i: i }; })
+      .sort(function (a, b) { return ((b.p.featured ? 1 : 0) - (a.p.featured ? 1 : 0)) || (a.i - b.i); })
+      .forEach(function (o) {
+        var g = o.p.group;
+        if (g && seen[g]) { seen[g].members.push(o.i); return; }
+        var u = { members: [o.i] };
+        if (g) seen[g] = u;
+        units.push(u);
       });
-      if (cat.requiresWindow) {                    /* why this section may be greyed */
-        var naMsg = document.createElement("p");
-        naMsg.className = "cat-na";
-        naMsg.textContent = cat.naNote || (naLabel(cat) + ".");
-        inner.appendChild(naMsg);
-      }
+    return units;
+  }
+  function tagKey(t) { return String(t).toLowerCase(); }
+  function hasTag(p, key) {
+    return (p.tags || []).some(function (t) { return tagKey(t) === key; });
+  }
+  function metaText(p) {
+    return p.vendor + (p.note ? " · " + p.note : "");
+  }
+  function partImg(catId, p) {
+    return p.matchesHandset ? (part("handset").includedSeconds || p.img) : p.img;
+  }
+  function thumb(catId, p, cls) {
+    var t = el("span", cls + " " + catById(catId).thumb);
+    t.style.backgroundImage = 'url("' + encodeURI(partImg(catId, p)) + '")';
+    return t;
+  }
 
-      /* filter chips from the union of tags */
-      var tags = [];
-      parts.forEach(function (p) { (p.tags || []).forEach(function (t) { if (tags.indexOf(t) < 0) tags.push(t); }); });
-      var chips = document.createElement("div");
-      chips.className = "chips";
-      function chip(label, tag) {
-        var b = document.createElement("button");
-        b.type = "button"; b.className = "chip"; b.textContent = label;
-        b.setAttribute("data-cat", cat.id);
-        b.setAttribute("aria-pressed", String(filters[cat.id] === tag));
-        b.addEventListener("click", function () {
-          filters[cat.id] = tag;
-          var all = chips.querySelectorAll(".chip");
-          for (var i = 0; i < all.length; i++) all[i].setAttribute("aria-pressed", "false");
-          b.setAttribute("aria-pressed", "true");
-          filterCards();
-        });
-        chips.appendChild(b);
-        return b;
-      }
-      chip("All", null).setAttribute("aria-pressed", "true");
-      tags.forEach(function (t) { chip(t, t); });
-      inner.appendChild(chips);
-
-      /* part cards */
-      var grid = document.createElement("div");
-      grid.className = "grid";
-      var ordered = parts.map(function (p, i) { return { p: p, i: i }; });
-      ordered.sort(function (a, b) { return ((b.p.featured ? 1 : 0) - (a.p.featured ? 1 : 0)) || (a.i - b.i); });
-      CARDREG[cat.id] = [];
-
-      /* colour-variant groups: parts sharing p.group render as ONE card with dots */
-      var seenGroup = {};
-      var units = [];
-      ordered.forEach(function (o) {
-        if (o.p.group) {
-          if (seenGroup[o.p.group]) { seenGroup[o.p.group].members.push(o.i); return; }
-          var u = { members: [o.i], group: o.p.group };
-          seenGroup[o.p.group] = u; units.push(u);
-        } else units.push({ members: [o.i] });
-      });
-
-      units.forEach(function (u) {
-        var first = parts[u.members[0]];
-        var tags = [];
-        u.members.forEach(function (i) { (parts[i].tags || []).forEach(function (t) { if (tags.indexOf(t) < 0) tags.push(t); }); });
-
-        var b = document.createElement(u.members.length > 1 ? "div" : "button");
-        if (u.members.length === 1) b.type = "button"; else { b.setAttribute("role", "button"); b.tabIndex = 0; }
-        b.className = "card" + (u.members.length > 1 ? " card--group" : "");
-        b.setAttribute("data-cat", cat.id);
-        b.setAttribute("data-i", u.members[0]);
-        b.setAttribute("data-tags", tags.join("|"));
-        b.setAttribute("aria-pressed", "false");
-        var dotsHtml = "";
-        if (u.members.length > 1) {
-          dotsHtml = '<span class="dots" aria-label="Colour options">' + u.members.map(function (i) {
-            return '<button type="button" class="dot" data-i="' + i + '" aria-pressed="false" aria-label="' +
-              parts[i].name + '" style="background:' + (parts[i].swatch || parts[i].css || "#888") + '"></button>';
-          }).join("") + "</span>";
-        }
-        b.innerHTML =
-          '<span class="card-price">' + priceChip(first) + '</span>' +
-          '<span class="card-thumb ' + cat.thumb + (first.matchesHandset ? ' thumb-dynamic' : '') + '" style="background-image:url(\'' + first.img + '\')"></span>' +
-          '<span class="card-name">' + first.name + '</span>' +
-          '<span class="card-vendor">' + first.vendor + (first.note ? " · " + first.note : "") + '</span>' +
-          dotsHtml +
-          '<span class="card-why"></span>';
-
-        function choose(i) {
-          if (b.classList.contains("is-off")) return;
-          var plan = planChoice(cat.id, i);
-          if (plan.err) return;
-          state = plan.state; apply();
-          var note = SECS[cat.id].swap;
-          clearTimeout(note._t);
-          note.textContent = plan.swaps.length
-            ? "To fit " + PARTS[cat.id][i].name + ": " + swapText(plan.swaps) + "." : "";
-          if (plan.swaps.length) note._t = setTimeout(function () { note.textContent = ""; }, 6000);
-        }
-        b.addEventListener("click", function (e) {
-          var dot = e.target.closest ? e.target.closest(".dot") : null;
-          if (dot) {
-            if (dot.classList.contains("is-off")) return;
-            choose(+dot.getAttribute("data-i"));
-            return;
-          }
-          choose(+b.getAttribute("data-i"));            /* card body = active variant */
-        });
-        if (u.members.length > 1) b.addEventListener("keydown", function (e) {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(+b.getAttribute("data-i")); }
-        });
-
-        CARDREG[cat.id].push({ el: b, members: u.members, dots: [].slice.call(b.querySelectorAll(".dot")) });
-        grid.appendChild(b);
-      });
-      inner.appendChild(grid);
-      host.appendChild(sec);
+  function renderCards(catId) {
+    var parts = PARTS[catId], sel = state[catId];
+    var plans = parts.map(function (p, i) { return i === sel ? { state: state, swaps: [] } : planChoice(catId, i); });
+    var units = cardUnits(catId).map(function (u) {
+      u.fits = u.members.filter(function (i) { return !plans[i].err; });
+      return u;
     });
 
-    function filterCards() {
-      CATS.forEach(function (cat) {
-        var f = filters[cat.id];
-        var cards = document.querySelectorAll('.card[data-cat="' + cat.id + '"]');
-        for (var i = 0; i < cards.length; i++) {
-          var show = !f || cards[i].getAttribute("data-tags").split("|").indexOf(f) >= 0;
-          cards[i].style.display = show ? "" : "none";
-        }
+    /* style filter: tags of the parts on offer, merged case-insensitively */
+    var tags = {}, order = [];
+    units.forEach(function (u) {
+      (onlyFits ? u.fits : u.members).forEach(function (i) {
+        (parts[i].tags || []).forEach(function (t) {
+          var k = tagKey(t);
+          if (!tags[k]) { tags[k] = t.charAt(0).toUpperCase() + t.slice(1); order.push(k); }
+        });
       });
+    });
+    if (filters[catId] && !tags[filters[catId]]) filters[catId] = null;
+    var f = filters[catId];
+    var pick = $("style-filter");
+    pick.innerHTML = "";
+    pick.appendChild(new Option("All styles", ""));
+    order.sort().forEach(function (k) { pick.appendChild(new Option(tags[k], k)); });
+    pick.value = f || "";
+    $("style-wrap").hidden = order.length < 2;
+
+    var shown = units.filter(function (u) {
+      return (!onlyFits || u.fits.length) && (!f || (onlyFits ? u.fits : u.members).some(function (i) { return hasTag(parts[i], f); }));
+    });
+    /* parts that fit come first; ties keep catalogue order */
+    shown = shown.filter(function (u) { return u.fits.length; })
+      .concat(shown.filter(function (u) { return !u.fits.length; }));
+
+    var grid = $("grid");
+    var focusKey = document.activeElement && grid.contains(document.activeElement)
+      ? document.activeElement.getAttribute("data-key") : null;
+    grid.innerHTML = "";
+    shown.forEach(function (u) { grid.appendChild(buildCard(catId, u, plans, f)); });
+    if (focusKey) {
+      var back = grid.querySelector('[data-key="' + focusKey + '"]');
+      if (back) back.focus({ preventScroll: true });
     }
+
+    var hiddenN = onlyFits ? units.filter(function (u) { return !u.fits.length; }).length : 0;
+    $("hidden-note").hidden = !hiddenN;
+    $("hidden-text").textContent = hiddenN === 1
+      ? "1 more doesn’t fit this build." : hiddenN + " more don’t fit this build.";
+  }
+
+  function buildCard(catId, u, plans, f) {
+    var parts = PARTS[catId], sel = state[catId];
+    var inBuild = u.members.indexOf(sel) >= 0;
+    var pool = u.fits.length ? u.fits : u.members;
+    var tagged = f ? pool.filter(function (i) { return hasTag(parts[i], f); }) : [];
+    var face = inBuild ? sel : (tagged.length ? tagged[0] : pool[0]);
+    var p = parts[face], plan = plans[face], off = !!plan.err;
+    var swaps = off ? 0 : plan.swaps.length;
+
+    var card = el("div", "card" + (inBuild ? " is-in" : "") + (off ? " is-off" : ""));
+    var pic = el("span", "card-pic");
+    pic.appendChild(thumb(catId, p, "card-thumb"));
+    pic.appendChild(el("span", "badge " + (off ? "badge--no" : swaps ? "badge--swap" : "badge--fit"),
+      off ? "Doesn’t fit" : swaps ? "Fits with a swap" : "Fits"));
+    if (inBuild) pic.appendChild(el("span", "card-in", "In build"));
+    card.appendChild(pic);
+
+    var body = el("span", "card-body");
+    body.appendChild(el("span", "card-name", p.name));
+    body.appendChild(el("span", "card-meta", catId === "movement" && p.spec ? p.spec : metaText(p)));
+    var why = off ? plan.err : swaps ? "Also switches " + swapText(plan.swaps) : "";
+    if (why) body.appendChild(el("span", "card-why" + (off ? "" : " is-swap"), why));
+    var foot = el("span", "card-foot");
+    if (u.members.length > 1) {
+      var dots = el("span", "dots");
+      dots.setAttribute("role", "group");
+      dots.setAttribute("aria-label", "Colours");
+      u.members.forEach(function (i) {
+        var d = el("button", "dot" + (plans[i].err ? " is-off" : ""));
+        d.type = "button";
+        d.setAttribute("data-key", catId + "-dot-" + i);
+        d.setAttribute("aria-pressed", String(i === sel));
+        d.setAttribute("aria-label", parts[i].name);
+        d.title = plans[i].err || parts[i].name;
+        d.disabled = !!plans[i].err;
+        d.style.setProperty("--sw", parts[i].swatch || parts[i].css || "#888");
+        d.addEventListener("click", function () { choose(catId, i); });
+        dots.appendChild(d);
+      });
+      foot.appendChild(dots);
+    }
+    foot.appendChild(el("span", "card-price", priceChip(p)));
+    body.appendChild(foot);
+    card.appendChild(body);
+
+    /* the whole card is one button; the colour dots sit above it */
+    var hit = el("button", "card-hit");
+    hit.type = "button";
+    hit.setAttribute("data-key", catId + "-" + u.members[0]);
+    hit.setAttribute("aria-pressed", String(inBuild));
+    hit.setAttribute("aria-label", [p.name, priceChip(p), why].filter(Boolean).join(", "));
+    if (off) hit.setAttribute("aria-disabled", "true");
+    hit.addEventListener("click", function () { if (!off) choose(catId, face); });
+    card.insertBefore(hit, card.firstChild);
+    return card;
+  }
+
+  function choose(catId, i) {
+    if (i === state[catId]) return;
+    var plan = planChoice(catId, i);
+    if (plan.err) return;
+    var before = state;
+    state = plan.state;
+    apply();
+    if (plan.swaps.length)
+      toast("To fit " + PARTS[catId][i].name + ": " + swapText(plan.swaps), before);
+  }
+
+  /* ── toast, with undo when a previous build is passed ── */
+  var toastT;
+  function toast(text, before) {
+    $("toast-text").textContent = text;
+    var undo = $("toast-undo");
+    undo.hidden = !before;
+    undo.onclick = function () { state = before; apply(); hideToast(); };
+    $("toast").classList.add("on");
+    clearTimeout(toastT);
+    toastT = setTimeout(hideToast, before ? 7000 : 3000);
+  }
+  function hideToast() { $("toast").classList.remove("on"); }
+
+  /* ── panel ───────────────────────────────────────── */
+  function renderPanel() {
+    /* the open category can stop applying, e.g. the GMT hand after an NH35 pick */
+    if (view !== REVIEW && !catAvailable(catById(view))) view = stepOf(view).cats[0];
+    var step = stepOf(view), n = STEPS.indexOf(step) + 1;
+
+    [].forEach.call($("steps").children, function (b, i) {
+      if (STEPS[i] === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+      b.classList.toggle("has-issue", stepIssue(STEPS[i]));
+    });
+
+    $("step-num").textContent = "0" + n + " / " + step.name;
+    var review = view === REVIEW;
+    $("step-title").textContent = review ? "Review your build" : COPY[view].title;
+    $("step-sub").textContent = review
+      ? "Every part, checked against the others. Send it when it looks right." : COPY[view].sub;
+    $("pick").hidden = review;
+    $("review").hidden = !review;
+
+    var subs = $("subtabs"), cats = review ? [] : openCats(step);
+    subs.innerHTML = "";
+    subs.hidden = cats.length < 2;
+    cats.forEach(function (id) {
+      var b = el("button", "seg-btn", COPY[id].tab);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(id === view));
+      b.addEventListener("click", function () {
+        go(id);
+        var on = subs.querySelector('[aria-pressed="true"]');
+        if (on) on.focus({ preventScroll: true });
+      });
+      subs.appendChild(b);
+    });
+
+    if (review) renderReview(); else renderCards(view);
+
+    var r = route(), next = r[r.indexOf(view) + 1];
+    $("next").hidden = review;
+    $("send-commission").hidden = !review;
+    if (next) $("next-label").textContent = "Next: " + viewLabel(next);
+  }
+
+  /* does any part in this step clash with the rest of the build? */
+  function catIssue(catId) {
+    if (!catAvailable(catById(catId))) return null;
+    return conflictIn(state, catId, part(catId));
+  }
+  function stepIssue(step) {
+    return step.id === REVIEW ? selectionConflicts().length > 0
+      : step.cats.some(function (id) { return !!catIssue(id); });
+  }
+
+  function go(v, focusHeading) {
+    var changed = v !== view;
+    view = v;
+    renderPanel();
+    autoLook();
+    if (!changed) return;
+    hideToast();
+    $("panel-scroll").scrollTop = 0;
+    if (isNarrow()) {                       /* phones scroll the page, not the panel */
+      var y = $("panel").getBoundingClientRect().top + window.pageYOffset;
+      if (window.pageYOffset > y) window.scrollTo(0, y);
+    }
+    if (focusHeading) $("step-title").focus({ preventScroll: true });
+  }
+  function isNarrow() { return window.matchMedia("(max-width:980px)").matches; }
+
+  function renderReview() {
+    var list = $("review-list");
+    list.innerHTML = "";
+    CATS.forEach(function (c) {
+      if (!catAvailable(c)) return;
+      var p = part(c.id), issue = catIssue(c.id);
+      var row = el("li", "rv-row");
+      row.appendChild(thumb(c.id, p, "rv-thumb"));
+      var mid = el("div", "rv-mid");
+      mid.appendChild(el("span", "rv-cat", c.name));
+      mid.appendChild(el("span", "rv-name", p.name));
+      mid.appendChild(el("span", "rv-fit" + (issue ? " is-no" : ""), issue || "Fits"));
+      row.appendChild(mid);
+      var end = el("div", "rv-end");
+      end.appendChild(el("span", "rv-price", priceChip(p)));
+      var ch = el("button", "link-btn", "Change");
+      ch.type = "button";
+      ch.setAttribute("aria-label", "Change " + c.name.toLowerCase());
+      ch.addEventListener("click", function () { go(c.id, true); });
+      end.appendChild(ch);
+      row.appendChild(end);
+      list.appendChild(row);
+    });
+  }
+
+  /* ── the stage: views, drag to turn, zoom ────────────
+     Parts are flat images on one shared canvas. The stage gives each layer
+     its own depth, so the watch can be tilted and pulled apart. */
+  var LOOKS = {
+    front:    { yaw: 0,   pitch: 0,  zoom: 1,    gap: 0.05 },
+    angle:    { yaw: -32, pitch: 12, zoom: 1,    gap: 2.2 },
+    dial:     { yaw: 0,   pitch: 0,  zoom: 1.65, gap: 0.05 },
+    movement: { yaw: 0,   pitch: 0,  zoom: 1.65, gap: 0.05, bare: true },
+    exploded: { yaw: -48, pitch: 14, zoom: 0.9,  gap: 62 }
+  };
+  var look = "front", manualLook = "front";
+  var cam = { yaw: 0, pitch: 0, zoom: 1 };
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function drawCam() {
+    $("rig").style.transform = "scale(" + cam.zoom.toFixed(3) + ") rotateX(" + cam.pitch.toFixed(2) +
+      "deg) rotateY(" + cam.yaw.toFixed(2) + "deg)";
+  }
+  function layerEls() {
+    return ["ly-band", "ly-mov", "ly-dial", "ly-ovl1", "ly-ovl2", "ly-hands", "sec-rot", "ly-case"].map($);
+  }
+  /* depth follows z-index: evenly spaced, centred on the middle of the stack */
+  function spreadLayers() {
+    var on = layerEls().filter(function (e) { return e.style.display !== "none"; });
+    on.sort(function (a, b) { return (+a.style.zIndex || 0) - (+b.style.zIndex || 0); });
+    var gap = LOOKS[look].gap;
+    if (look === "exploded") gap = Math.min(gap, $("rig").offsetWidth * 0.15);
+    on.forEach(function (e, i) {
+      e.style.translate = "0px 0px " + ((i - (on.length - 1) / 2) * gap).toFixed(2) + "px";
+    });
+  }
+  function setLook(name) {
+    look = name;
+    var L = LOOKS[name];
+    cam = { yaw: L.yaw, pitch: L.pitch, zoom: L.zoom };
+    $("rig").classList.toggle("is-bare", !!L.bare);
+    [].forEach.call(document.querySelectorAll("[data-look]"), function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-look") === name));
+    });
+    spreadLayers();
+    drawCam();
+  }
+  /* the movement sits behind the dial, so show it while it is being chosen */
+  function autoLook() {
+    var want = view === "movement" ? "movement" : manualLook;
+    if (want !== look) setLook(want);
+  }
+  function initStage() {
+    var stage = $("stage-view"), rig = $("rig"), drag = null;
+    [].forEach.call(document.querySelectorAll("[data-look]"), function (b) {
+      b.addEventListener("click", function () {
+        var name = b.getAttribute("data-look");
+        /* the movement close-up is only kept while you are on that step */
+        if (name !== "movement") manualLook = name;
+        setLook(name);
+      });
+    });
+    $("reset-view").addEventListener("click", function () { manualLook = "front"; setLook("front"); });
+
+    stage.addEventListener("pointerdown", function (e) {
+      if (e.button) return;
+      drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch };
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.abs(dx) + Math.abs(dy) < 5) return;
+        drag.on = true;
+        stage.setPointerCapture(e.pointerId);
+        rig.classList.add("is-drag");
+        if (LOOKS[look].gap < 1) {          /* a flat view gets some depth once it turns */
+          var keep = cam.zoom, bare = LOOKS[look].bare;
+          if (!bare) { setLook("angle"); manualLook = "angle"; cam.zoom = keep; }
+        }
+      }
+      cam.yaw = clamp(drag.yaw + dx * 0.35, -62, 62);
+      if (e.pointerType !== "touch") cam.pitch = clamp(drag.pitch - dy * 0.3, -40, 40);
+      drawCam();
+    });
+    function end() { drag = null; rig.classList.remove("is-drag"); }
+    stage.addEventListener("pointerup", end);
+    stage.addEventListener("pointercancel", end);
+    stage.addEventListener("wheel", function (e) {
+      if (isNarrow()) return;               /* there the page itself scrolls */
+      e.preventDefault();
+      cam.zoom = clamp(cam.zoom * Math.exp(-e.deltaY * 0.0012), 0.6, 3.2);
+      drawCam();
+    }, { passive: false });
+    window.addEventListener("resize", spreadLayers);
+
+    [].forEach.call(document.querySelectorAll("[data-light]"), function (b) {
+      b.addEventListener("click", function () {
+        var light = b.getAttribute("data-light");
+        $("stage").setAttribute("data-backdrop", light);
+        [].forEach.call(document.querySelectorAll("[data-light]"), function (x) {
+          x.setAttribute("aria-pressed", String(x === b));
+        });
+      });
+    });
+  }
+
+  /* spec plate: sizes are read from the note: text, e.g. "38mm case diameter" */
+  function fromNote(p, re) {
+    var m = re.exec(p.note || "");
+    return m ? m[1] + " mm" : null;
+  }
+  function renderPlate() {
+    var c = part("case"), d = part("dial"), m = part("movement");
+    var rows = [
+      ["Case", fromNote(c, /([\d.]+)\s*mm case diameter/i)],
+      ["Lug to lug", fromNote(c, /([\d.]+)\s*mm lug-to-lug/i)],
+      ["Dial", d.specs && d.specs.dial_mm ? d.specs.dial_mm + " mm" : null],
+      ["Calibre", m.name.replace(/^Seiko\s+/, "")],
+      ["Beat", (m.bps || 6) + " / sec"]
+    ];
+    var host = $("plate");
+    host.innerHTML = "";
+    rows.forEach(function (r) {
+      if (!r[1]) return;
+      var g = el("div");
+      g.appendChild(el("dt", null, r[0]));
+      g.appendChild(el("dd", null, r[1]));
+      host.appendChild(g);
+    });
+  }
+
+  /* ── share card: a PNG of the build, drawn in the browser ── */
+  function loadImg(src) {
+    return new Promise(function (ok) {
+      var i = new Image();
+      i.onload = function () { ok(i); };
+      i.onerror = function () { ok(null); };
+      i.src = src;
+    });
+  }
+  function drawCard() {
+    var code = encode(state), total = fmtPrice(priceForState(state));
+    var layers = layerEls().filter(function (e) { return e.style.display !== "none"; })
+      .sort(function (a, b) { return (+a.style.zIndex || 0) - (+b.style.zIndex || 0); })
+      .map(function (e) { return { src: e.id === "sec-rot" ? $("ly-sec").src : e.src, spin: e.id === "sec-rot" }; });
+    var rows = CATS.filter(catAvailable).map(function (c) { return [c.name.split(" / ")[0], part(c.id).name]; });
+    var fonts = document.fonts ? Promise.all([
+      document.fonts.load('300 60px "Cormorant Garamond"'), document.fonts.load('400 24px "Jost"')
+    ]).catch(function () {}) : Promise.resolve();
+    return Promise.all([fonts].concat(layers.map(function (l) { return loadImg(l.src); }))).then(function (got) {
+      var W = 1200, H = 1500, cv = document.createElement("canvas"), x = cv.getContext("2d");
+      cv.width = W; cv.height = H;
+      x.fillStyle = "#0c0a08"; x.fillRect(0, 0, W, H);
+      var g = x.createRadialGradient(W / 2, 560, 40, W / 2, 560, 620);
+      g.addColorStop(0, "rgba(199,154,110,.20)"); g.addColorStop(1, "rgba(199,154,110,0)");
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+
+      var w = 750, h = 1000, cx = W / 2, cy = 560;
+      layers.forEach(function (l, i) {
+        var im = got[i + 1];
+        if (!im) return;
+        x.save(); x.translate(cx, cy);
+        if (l.spin) x.rotate(204 * Math.PI / 180);
+        x.drawImage(im, -w / 2, -h / 2, w, h);
+        x.restore();
+      });
+
+      function text(s, px, py, font, color, align, space) {
+        x.font = font; x.fillStyle = color; x.textAlign = align || "left";
+        if ("letterSpacing" in x) x.letterSpacing = space || "0px";
+        x.fillText(s, px, py);
+      }
+      var serif = '"Cormorant Garamond", Georgia, serif', sans = '"Jost", system-ui, sans-serif';
+      text("ACHUTA HANDMADE", 70, 90, "400 24px " + sans, "#eae3d6", "left", "8px");
+      text(code, W - 70, 90, "400 24px " + sans, "#c79a6e", "right", "3px");
+      x.fillStyle = "rgba(199,154,110,.35)"; x.fillRect(70, 1110, W - 140, 1);
+      rows.forEach(function (r, i) {
+        var col = i % 2, px = col ? W / 2 + 20 : 70, py = 1165 + Math.floor(i / 2) * 78;
+        text(r[0], px, py, "400 20px " + sans, "rgba(234,227,214,.62)");
+        x.font = "400 30px " + serif;
+        var s = r[1], max = W / 2 - 100;
+        while (s.length > 4 && x.measureText(s).width > max) s = s.slice(0, -2).trim() + "…";
+        text(s, px, py + 34, "400 30px " + serif, "#eae3d6");
+      });
+      text("Estimated parts total", W - 70, 1420, "400 20px " + sans, "rgba(234,227,214,.62)", "right");
+      text(total, W - 70, 1465, "300 46px " + serif, "#eae3d6", "right");
+      return new Promise(function (ok, no) {
+        cv.toBlob(function (b) { if (b) ok(b); else no(new Error("no image")); }, "image/png");
+      });
+    });
+  }
+  function initShare() {
+    var dlg = $("share"), img = $("share-img"), save = $("share-save"), url = null;
+    $("share-open").addEventListener("click", function () {
+      var btn = this;
+      btn.disabled = true;
+      drawCard().then(function (blob) {
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(blob);
+        img.src = url;
+        save.href = url;
+        save.download = "achuta-" + encode(state) + ".png";
+        dlg.showModal();
+      }).catch(function () {
+        toast("The card couldn’t be drawn. Try again.");
+      }).then(function () { btn.disabled = false; });
+    });
+    $("share-close").addEventListener("click", function () { dlg.close(); });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
   }
 
   /* ── copy / load / deep link ─────────────────────── */
+  function copyText(text, done) {
+    function fallback() {
+      var t = document.createElement("textarea");
+      t.value = text; document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(t);
+      toast(ok ? done : "Couldn’t copy. Select it by hand: " + text);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(function () { toast(done); }, fallback);
+    else fallback();
+  }
   function initActions() {
-    var note = document.getElementById("copied-note");
-    var noteT;
-    document.getElementById("copy-code").addEventListener("click", function () {
-      var code = document.getElementById("build-code").textContent;
-      function ok() {
-        note.textContent = "Copied — " + code;
-        clearTimeout(noteT); noteT = setTimeout(function () { note.textContent = ""; }, 3200);
-      }
-      function fallback() {
-        var t = document.createElement("textarea");
-        t.value = code; document.body.appendChild(t); t.select();
-        try { document.execCommand("copy"); ok(); } catch (e) { note.textContent = code; }
-        document.body.removeChild(t);
-      }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).then(ok, fallback);
-      } else fallback();
+    STEPS.forEach(function (s, i) {
+      var b = el("button", "step");
+      b.type = "button";
+      b.appendChild(el("span", "step-no", "0" + (i + 1)));
+      b.appendChild(el("span", "step-name", s.name));
+      b.addEventListener("click", function () { go(s.id === REVIEW ? REVIEW : s.cats[0]); });
+      $("steps").appendChild(b);
+    });
+    $("next").addEventListener("click", function () {
+      var r = route();
+      go(r[r.indexOf(view) + 1] || REVIEW, true);
+    });
+    function setFits(v) {
+      onlyFits = v;
+      $("fits-only").setAttribute("aria-pressed", String(v));
+      $("fits-all").setAttribute("aria-pressed", String(!v));
+      renderCards(view);
+    }
+    $("fits-only").addEventListener("click", function () { setFits(true); });
+    $("fits-all").addEventListener("click", function () { setFits(false); });
+    $("show-all").addEventListener("click", function () { setFits(false); $("fits-all").focus({ preventScroll: true }); });
+    $("style-filter").addEventListener("change", function () {
+      filters[view] = this.value || null;
+      renderCards(view);
     });
 
-    var msg = document.getElementById("load-msg");
+    $("start-over").addEventListener("click", function () {
+      var before = state;
+      state = copyState(DEFAULT);
+      apply();
+      go("case");
+      toast("Back to the starting build.", before);
+    });
+    $("copy-link").addEventListener("click", function () { copyText(location.href, "Link copied."); });
+    $("copy-code").addEventListener("click", function () {
+      var code = encode(state);
+      copyText(code, "Copied " + code);
+    });
+
+    var msg = $("load-msg");
     function tryLoad(val) {
       var r = decode(val);
-      if (r.err) { msg.textContent = r.err; msg.className = "load-msg err"; return false; }
+      if (r.err) { msg.textContent = r.err; msg.className = "load-msg err"; return; }
       state = r.state;
       apply();
       var conflicts = selectionConflicts();
-      if (conflicts.length) {
-        msg.textContent = "Build loaded as commissioned — heads-up: " + conflicts[0] + ".";
-        msg.className = "load-msg err";
-      } else {
-        msg.textContent = "Build loaded — every part set exactly as commissioned.";
-        msg.className = "load-msg ok";
-      }
-      return true;
+      msg.textContent = conflicts.length
+        ? "Build loaded as commissioned. Heads-up: " + conflicts[0] + "."
+        : "Build loaded. Every part is set exactly as commissioned.";
+      msg.className = "load-msg " + (conflicts.length ? "err" : "ok");
     }
-    document.getElementById("load-code").addEventListener("click", function () {
-      tryLoad(document.getElementById("code-input").value);
-    });
-    document.getElementById("code-input").addEventListener("keydown", function (e) {
-      if (e.key === "Enter") tryLoad(this.value);
-    });
+    $("load-code").addEventListener("click", function () { tryLoad($("code-input").value); });
+    $("code-input").addEventListener("keydown", function (e) { if (e.key === "Enter") tryLoad(this.value); });
 
-    if (location.hash && location.hash.length > 4) {
+    function fromHash() {
+      if (location.hash.length <= 4) return false;
       var r = decode(location.hash.slice(1));
       if (r.state) state = r.state;
+      return !!r.state;
     }
-    window.addEventListener("hashchange", function () {
-      if (location.hash.length > 4) {
-        var r = decode(location.hash.slice(1));
-        if (r.state) { state = r.state; apply(); }
-      }
-    });
+    fromHash();
+    window.addEventListener("hashchange", function () { if (fromHash()) apply(); });
   }
 
-  /* ── mobile mini-bar ─────────────────────────────── */
-  function initMiniBar() {
-    var bar = document.getElementById("mini-bar");
-    var host = document.getElementById("mini-stack");
-    if (!bar || !host) return;
+  /* ── phones: small live preview in the bottom bar once the stage is off screen ── */
+  function initMini() {
+    var host = $("mini-stack");
     MINI = {};
     ["ly-band", "ly-mov", "ly-dial", "ly-ovl1", "ly-ovl2", "ly-hands", "ly-sec", "ly-case"].forEach(function (id) {
-      var img = document.createElement("img");
-      img.className = "mini-layer" + (id === "ly-sec" ? " mini-sec" : "");
+      var img = el("img", "mini-layer" + (id === "ly-sec" ? " mini-sec" : ""));
       img.alt = "";
       host.appendChild(img);
       MINI[id] = img;
     });
-    bar.hidden = false;
-    var stage = document.querySelector(".stage");
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { bar.classList.toggle("on", !e.isIntersecting); });
-    }, { threshold: 0.05 });
-    io.observe(stage);
-    document.getElementById("mini-view").addEventListener("click", function () {
-      stage.scrollIntoView({ behavior: "smooth", block: "start" });
+    host.addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
     });
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) { host.classList.toggle("on", !e.isIntersecting); });
+    }, { threshold: 0.15 }).observe($("stage"));
   }
 
   /* ── my builds (this browser) ────────────────────── */
@@ -766,10 +1066,9 @@
       row.querySelector(".saved-load").addEventListener("click", function () {
         var res = decode(bld.code);
         if (res.state) {
+          var before = state;
           state = res.state; apply();
-          var msg = document.getElementById("load-msg");
-          msg.textContent = "“" + bld.name + "” loaded.";
-          msg.className = "load-msg ok";
+          toast("“" + bld.name + "” loaded.", before);
         }
       });
       row.querySelector(".saved-del").addEventListener("click", function () {
@@ -793,19 +1092,19 @@
       var builds = getSaved().filter(function (x) { return x.code !== code; });
       builds.unshift({ code: code, name: name, ts: Date.now() });
       persistSaved(builds.slice(0, 8));
-      var note = document.getElementById("copied-note");
-      note.textContent = "Saved — " + name;
-      setTimeout(function () { if (note.textContent.indexOf("Saved") === 0) note.textContent = ""; }, 3200);
+      toast("Saved to My builds: " + name);
     });
     renderSaved();
   }
 
-  buildUI();
   initActions();
-  initMiniBar();
+  initMini();
+  initStage();
+  initShare();
   initSaved();
   syncSweep();
   apply();
+  setLook("front");
   lintRules();
 
   /* owner hook: tweak PARTS in the console, then ACHUTA.refresh() */
@@ -815,3 +1114,4 @@
     getState: function () { var s = {}; for (var k in state) s[k] = state[k]; return s; }
   };
 })();
+

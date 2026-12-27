@@ -26,93 +26,144 @@
   </nav>
 </header>
 
-<div class="mini-bar" id="mini-bar" hidden>
-  <div class="mini-stack" id="mini-stack" aria-hidden="true"></div>
-  <div class="mini-info">
-    <span class="mini-label">Estimated total</span>
-    <span class="mini-total" id="mini-total">—</span>
-  </div>
-  <button class="mini-view" id="mini-view" type="button">Preview&nbsp;↑</button>
-</div>
-
 <main class="builder">
 
+  <!-- ══════════ build bar: fit status and build-wide actions ══════════ -->
+  <div class="bar">
+    <h1 class="visually-hidden">Build your own watch</h1>
+    <p class="fit" id="fit-status" role="status">Every part fits</p>
+    <div class="bar-actions">
+      <button class="btn btn--quiet" id="start-over" type="button">Start over</button>
+      <button class="btn btn--quiet" id="save-build" type="button">Save build</button>
+      <button class="btn btn--line" id="share-open" type="button">Share card</button>
+    </div>
+  </div>
+
   <!-- ══════════ live watch — stacked part layers ══════════ -->
-  <div class="stage">
-    <div class="stage-glow" aria-hidden="true"></div>
-    <div class="stack" role="img" aria-label="Your watch, assembled live from the parts you choose">
-      <img class="layer" id="ly-band" alt="">
-      <img class="layer" id="ly-mov" alt="">
-      <img class="layer" id="ly-case" alt="">
-      <img class="layer" id="ly-dial" alt="">
-      <img class="layer" id="ly-ovl1" alt="">
-      <img class="layer" id="ly-ovl2" alt="">
-      <img class="layer" id="ly-hands" alt="">
-      <div class="layer sec-rot" id="sec-rot"><img class="layer" id="ly-sec" alt=""></div>
-    </div>
-    <p class="stage-caption" id="stage-spec">Seiko NH35 · automatic</p>
-    <!-- running price, always in view on desktop (mobile uses the mini-bar) -->
-    <div class="stage-price" aria-live="polite">
-      <span class="stage-price-label">Estimated total</span>
-      <span class="stage-price-total" id="stage-total">—</span>
-    </div>
-  </div>
-    <div class="stage-glow" aria-hidden="true"></div>
-  </div>
-
-  <!-- ══════════ configurator ══════════ -->
-  <div class="panel">
-    <p class="eyebrow">Your commission</p>
-    <h1 class="panel-title">Build <em>your own.</em></h1>
-    <p class="panel-sub">Pick real parts, stacked live. The bench does the rest.</p>
-
-    <div id="categories"></div>
-
-    <!-- running estimate -->
-    <div class="total-box">
-      <p class="eyebrow">Estimated parts total</p>
-      <p class="total" id="est-total">—</p>
-      <p class="total-fine" id="est-note"></p>
-    </div>
-
-    <!-- build code -->
-    <div class="code-box">
-      <p class="eyebrow">Your build code</p>
-      <p class="code" id="build-code" aria-live="polite">AH-—</p>
-      <p class="code-hint">This code is your exact configuration. Send it with your commission — we assemble precisely what it describes.</p>
-      <div class="code-actions">
-        <button class="btn btn--ghost" id="copy-code" type="button">Copy code</button>
-        <button class="btn btn--ghost" id="save-build" type="button">Save build</button>
-        <a class="btn btn--gold" id="send-commission" href="#">Send commission</a>
+  <section class="stage" id="stage" data-backdrop="dark" aria-label="Your watch">
+    <div class="stage-view" id="stage-view">
+      <div class="rig" id="rig" role="img" aria-label="Your watch, assembled live from the parts you choose">
+        <img class="layer" id="ly-band" alt="">
+        <img class="layer" id="ly-mov" alt="">
+        <img class="layer" id="ly-dial" alt="">
+        <img class="layer" id="ly-ovl1" alt="">
+        <img class="layer" id="ly-ovl2" alt="">
+        <img class="layer" id="ly-hands" alt="">
+        <div class="layer sec-rot" id="sec-rot"><img class="layer" id="ly-sec" alt=""></div>
+        <img class="layer" id="ly-case" alt="">
       </div>
-      <p class="copied" id="copied-note" aria-live="polite"></p>
     </div>
-
-    <!-- load a code -->
-    <div class="load-box">
-      <p class="eyebrow">Have a code?</p>
-      <div class="load-row">
-        <label class="visually-hidden" for="code-input">Enter a build code</label>
-        <input id="code-input" type="text" placeholder="AH-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
-        <button class="btn btn--ghost" id="load-code" type="button">Load</button>
+    <dl class="plate" id="plate"></dl>
+    <div class="seg stage-light" role="group" aria-label="Backdrop">
+      <button class="seg-btn" type="button" data-light="dark" aria-pressed="true">Dark</button>
+      <button class="seg-btn" type="button" data-light="light" aria-pressed="false">Light</button>
+    </div>
+    <div class="stage-foot">
+      <p class="stage-hint">Drag to turn · scroll to zoom</p>
+      <div class="stage-looks">
+        <div class="seg" role="group" aria-label="View">
+          <button class="seg-btn" type="button" data-look="front" aria-pressed="true">Front</button>
+          <button class="seg-btn" type="button" data-look="angle" aria-pressed="false">Angle</button>
+          <button class="seg-btn" type="button" data-look="dial" aria-pressed="false">Dial</button>
+          <button class="seg-btn" type="button" data-look="movement" aria-pressed="false">Movement</button>
+          <button class="seg-btn" type="button" data-look="exploded" aria-pressed="false">Exploded</button>
+        </div>
+        <button class="btn btn--quiet" id="reset-view" type="button">Reset</button>
       </div>
-      <p class="load-msg" id="load-msg" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- ══════════ configurator: one step at a time ══════════ -->
+  <section class="panel" id="panel" aria-label="Choose your parts">
+    <nav class="steps" id="steps" aria-label="Build steps"></nav>
+
+    <div class="panel-scroll" id="panel-scroll">
+      <p class="step-num" id="step-num"></p>
+      <h2 class="step-title" id="step-title" tabindex="-1"></h2>
+      <p class="step-sub" id="step-sub"></p>
+
+      <!-- part picker (every step except Review) -->
+      <div id="pick">
+        <div class="seg subtabs" id="subtabs" role="group" aria-label="Part type" hidden></div>
+        <div class="tools">
+          <div class="seg" role="group" aria-label="Which parts to show">
+            <button class="seg-btn" id="fits-only" type="button" aria-pressed="true">Fits only</button>
+            <button class="seg-btn" id="fits-all" type="button" aria-pressed="false">All</button>
+          </div>
+          <div class="style-wrap" id="style-wrap">
+            <label class="visually-hidden" for="style-filter">Style</label>
+            <select id="style-filter"></select>
+          </div>
+        </div>
+        <div class="grid" id="grid"></div>
+        <p class="hidden-note" id="hidden-note" hidden>
+          <span id="hidden-text"></span>
+          <button class="link-btn" id="show-all" type="button">Show all</button>
+        </p>
+      </div>
+
+      <!-- review -->
+      <div id="review" hidden>
+        <ul class="rv-list" id="review-list"></ul>
+
+        <div class="box">
+          <h3 class="box-title">Your build code</h3>
+          <div class="code-row">
+            <p class="code" id="build-code">AH-—</p>
+            <button class="btn btn--line" id="copy-code" type="button">Copy code</button>
+          </div>
+          <p class="box-text">This code is your exact configuration. Send it with your commission and we assemble precisely what it describes.</p>
+        </div>
+
+        <div class="box">
+          <h3 class="box-title">Have a code?</h3>
+          <div class="load-row">
+            <label class="visually-hidden" for="code-input">Enter a build code</label>
+            <input id="code-input" type="text" placeholder="AH-XXXXX-XXXXX" autocomplete="off" spellcheck="false">
+            <button class="btn btn--line" id="load-code" type="button">Load</button>
+          </div>
+          <p class="load-msg" id="load-msg" aria-live="polite"></p>
+        </div>
+
+        <!-- my builds (this browser) -->
+        <div class="box" id="saved-box">
+          <h3 class="box-title">My builds</h3>
+          <div class="saved-list" id="saved-list"></div>
+          <p class="box-text" id="saved-empty">Builds you save stay in this browser. Press “Save build” to keep this one.</p>
+        </div>
+      </div>
     </div>
 
-    <!-- my builds (this browser) -->
-    <div class="saved-box" id="saved-box">
-      <p class="eyebrow">My builds</p>
-      <div class="saved-list" id="saved-list"></div>
-      <p class="saved-empty" id="saved-empty">Saved builds live in this browser — press “Save build” above to keep one.</p>
+    <!-- running total and the way forward, always in view -->
+    <div class="dock">
+      <button class="mini-stack" id="mini-stack" type="button" aria-label="Back to the preview"></button>
+      <div class="dock-total">
+        <span class="dock-label">Estimated total · <span id="est-count"></span></span>
+        <span class="total" id="est-total">—</span>
+        <span class="dock-note" id="est-note"></span>
+      </div>
+      <div class="dock-actions">
+        <button class="btn btn--quiet dock-copy" id="copy-link" type="button">Copy link</button>
+        <button class="btn btn--gold" id="next" type="button"><span id="next-label">Next</span> <span aria-hidden="true">→</span></button>
+        <a class="btn btn--gold" id="send-commission" href="#" hidden>Send commission</a>
+      </div>
     </div>
-
-    <footer class="builder-foot">
-      <a href="index.html">← Back to the story</a>
-      <span>© 2026 ACHUTA HANDMADE</span>
-    </footer>
-  </div>
+  </section>
 
 </main>
+
+<div class="toast" id="toast" role="status">
+  <span id="toast-text"></span>
+  <button class="link-btn" id="toast-undo" type="button" hidden>Undo</button>
+</div>
+
+<dialog class="share" id="share" aria-label="Share card">
+  <img id="share-img" alt="Card showing your watch, its parts, the build code and the estimated total">
+  <div class="share-actions">
+    <button class="btn btn--quiet" id="share-close" type="button">Close</button>
+    <a class="btn btn--gold" id="share-save" href="#">Download image</a>
+  </div>
+</dialog>
 
 <script src="js/parts-data.js"></script>
 <script src="js/builder.js"></script>

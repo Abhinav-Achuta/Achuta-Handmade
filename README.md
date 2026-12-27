@@ -38,7 +38,7 @@ faq.html          FAQ (accordions, deep-linkable)
 gallery.html      Gallery of commissions with loadable build codes
 
 css/style.css     design tokens + shared header/nav (ALL pages load this)
-css/builder.css   configurator styles, cards, mini-bar, sweep
+css/builder.css   configurator styles: stage, steps, cards, sweep
 css/faq.css       FAQ styles
 css/gallery.css   gallery styles
 
@@ -269,7 +269,9 @@ append one line to `CATS` + add `yourcat: 0` to `state` and `filters`
 in builder.js; copy the last HISTORY line, append the new id, bump
 `VERSION`. Old codes keep loading (new categories default to their
 first part). If it's a visual layer, add an `<img>` to the stack in
-builder.html + one line in `applyPreview()`. The date wheel is the
+builder.html, one line in `applyPreview()`, and its id in `layerEls()`.
+Then add the category id to a step in `STEPS` and give it a heading in
+`COPY` (both in builder.js), or it won't appear in the panel. The date wheel is the
 worked example of all of this; the GMT hand (§9.10) adds one twist —
 a category gated on the selected movement.
 
@@ -278,12 +280,26 @@ a category gated on the selected movement.
 - **Mechanical sweep:** the seconds layer steps 6×/second (steps(360)
   over 60s), synced to the real clock; static under reduced-motion.
 - **Included seconds hand** is the default and follows the handset.
-- **Collapsible categories:** the triangle in each header folds it;
-  the current pick stays visible in the header.
+- **Steps:** Case, Strap, Movement, Dial, Hands, Review. The panel shows
+  one at a time; "Next" walks through them, including the date wheel
+  (under Movement), seconds and GMT hands (under Hands). `STEPS` in
+  builder.js sets the order shown. Leave `CATS` in its own order: the
+  automatic part swaps depend on it.
+- **Fits only / All:** "Fits only" hides parts that can't join the build
+  and says how many. "All" shows them last, with the reason.
+- **Swaps can be undone:** picking a part that replaces others shows what
+  changed, with an Undo button.
+- **Stage views:** Front, Angle, Dial, Movement and Exploded; drag to turn,
+  scroll to zoom. Settings are in `LOOKS` in builder.js. The parts are
+  flat images set at different depths, so turning is limited on purpose.
+- **Size plate:** case size is read from the case's `note:`. Write it as
+  "38mm case diameter" or "37mm lug-to-lug" and it appears.
+- **Share card:** draws a PNG of the build in the browser, to download.
 - **My builds:** clients save up to 8 builds per browser
   (localStorage); rows show name, code, date, today's price.
-- **Mobile mini-bar (≤980px):** live mini-preview + total pinned to
-  the bottom once the big preview scrolls away; "Preview ↑" returns.
+- **Phones (≤980px):** the total and "Next" stay pinned to the bottom. A
+  small live preview joins them once the big one scrolls away; tap it to
+  go back up.
 - **Filters** come from tags automatically; **codes react to hash
   changes**, so gallery links swap builds without a reload.
 
@@ -296,14 +312,11 @@ only applies while the selected movement lists that token in its
 
 `requiresWindow` may also be a list, meaning "any of these". The
 **Date wheel** category uses `requiresWindow: ["date", "daydate"]`, so
-it greys out the same way on the NH38 and VH31 (no date) and wakes up
-on the NH35, NH36 and NH34. `naLabel:` sets the short text shown next
-to the section name while it's unavailable.
+its tab is hidden on the NH38 and VH31 (no date) and returns on the
+NH35, NH36 and NH34.
 
-With any other movement the whole section greys out with a note
-(text is the `naNote:` on the `CATS` entry), its cards stop reacting,
-its price leaves the running estimate, and the commission email omits
-it. Pick the NH34 and it wakes up: the chosen hand renders through the
+With any other movement its tab is hidden, its price leaves the running estimate, and the commission email omits
+it. Pick the NH34 and the tab appears under Hands: the chosen hand renders through the
 movement's gmt overlay slot at `LAYERS.gmt` (a part can still override
 with `layer:`) and its price rejoins the total.
 
