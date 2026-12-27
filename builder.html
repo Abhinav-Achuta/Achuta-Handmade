@@ -54,9 +54,16 @@
       </div>
     </div>
     <dl class="plate" id="plate"></dl>
-    <div class="seg stage-light" role="group" aria-label="Backdrop">
+    <div class="stage-3d" id="stage-3d" role="img" aria-label="Your watch in 3D" hidden></div>
+    <div class="stage-top">
+    <div class="seg" role="group" aria-label="Preview type">
+      <button class="seg-btn" type="button" data-mode="photo" aria-pressed="true">Photo</button>
+      <button class="seg-btn" type="button" data-mode="3d" aria-pressed="false">3D</button>
+    </div>
+    <div class="seg" role="group" aria-label="Backdrop">
       <button class="seg-btn" type="button" data-light="dark" aria-pressed="true">Dark</button>
       <button class="seg-btn" type="button" data-light="light" aria-pressed="false">Light</button>
+    </div>
     </div>
     <div class="stage-foot">
       <p class="stage-hint">Drag to turn · scroll to zoom</p>
@@ -64,8 +71,10 @@
         <div class="seg" role="group" aria-label="View">
           <button class="seg-btn" type="button" data-look="front" aria-pressed="true">Front</button>
           <button class="seg-btn" type="button" data-look="angle" aria-pressed="false">Angle</button>
+          <button class="seg-btn only-3d" type="button" data-look="side" aria-pressed="false">Side</button>
+          <button class="seg-btn only-3d" type="button" data-look="back" aria-pressed="false">Back</button>
           <button class="seg-btn" type="button" data-look="dial" aria-pressed="false">Dial</button>
-          <button class="seg-btn" type="button" data-look="movement" aria-pressed="false">Movement</button>
+          <button class="seg-btn only-photo" type="button" data-look="movement" aria-pressed="false">Movement</button>
           <button class="seg-btn" type="button" data-look="exploded" aria-pressed="false">Exploded</button>
         </div>
         <button class="btn btn--quiet" id="reset-view" type="button">Reset</button>

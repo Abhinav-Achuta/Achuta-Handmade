@@ -361,6 +361,7 @@
 
     spreadLayers();
     renderPlate();
+    sync3D();
   }
 
   /* start the sweep at the real current second, like a watch on the wrist */
@@ -727,6 +728,8 @@
      its own depth, so the watch can be tilted and pulled apart. */
   var LOOKS = {
     front:    { yaw: 0,   pitch: 0,  zoom: 1,    gap: 0.05 },
+    side:     { yaw: -32, pitch: 12, zoom: 1,    gap: 2.2 },     /* side and back exist in 3D only; */
+    back:     { yaw: -32, pitch: 12, zoom: 1,    gap: 2.2 },     /* in photo mode they fall back to Angle */
     angle:    { yaw: -32, pitch: 12, zoom: 1,    gap: 2.2 },
     dial:     { yaw: 0,   pitch: 0,  zoom: 1.65, gap: 0.05 },
     movement: { yaw: 0,   pitch: 0,  zoom: 1.65, gap: 0.05, bare: true },
@@ -762,6 +765,66 @@
     });
     spreadLayers();
     drawCam();
+    if (three && in3D) three.setView(name);
+  }
+
+  /* ── 3D mode ─────────────────────────────────────────
+     js/watch3d.js is fetched the first time someone presses "3D". */
+  var three = null, in3D = false, loading3D = null;
+  function build3D() {
+    var sec = part("seconds"), b = {}, gmt = catById("gmthand"), dw = catById("datewheel");
+    ["case", "band", "movement", "dial", "handset"].forEach(function (k) { b[k] = part(k); });
+    b.secondsImg = secondsImg();
+    b.secondsModel = sec.matchesHandset ? null : sec.model;
+    b.gmthand = catAvailable(gmt) ? part("gmthand") : null;
+    b.datewheel = catAvailable(dw) ? part("datewheel") : null;
+    return b;
+  }
+  function sync3D() {
+    if (!in3D || !three) return Promise.resolve();
+    return three.setBuild(build3D()).catch(function (e) {
+      console.error(e);
+      setMode("photo");
+      toast("This build couldn’t be shown in 3D, so here is the photo view.");
+    });
+  }
+  function setMode(mode) {
+    in3D = mode === "3d";
+    var stage = $("stage");
+    [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === mode));
+    });
+    stage.classList.toggle("is-3d", in3D);
+    $("stage-3d").hidden = !in3D;
+    if (!in3D) {
+      if (three) three.stop();
+      stage.classList.remove("is-loading");
+      if (look === "side" || look === "back") { manualLook = "angle"; setLook("angle"); }
+      hint();
+      return;
+    }
+    stage.classList.add("is-loading");                /* the photo stays up until the model is ready */
+    hint("Loading 3D…");
+    loading3D = loading3D || import("./watch3d.js").then(function (m) {
+      three = m.create($("stage-3d"));
+      three.setBackdrop(stage.getAttribute("data-backdrop") === "light");
+    });
+    loading3D.then(sync3D).then(function () {
+      if (!in3D) return;
+      three.setZoom(!isNarrow());
+      three.start();
+      three.setView(look);
+      stage.classList.remove("is-loading");
+      hint();
+    }).catch(function (e) {
+      console.error(e);
+      loading3D = null;
+      setMode("photo");
+      toast("3D isn’t available in this browser.");
+    });
+  }
+  function hint(text) {
+    document.querySelector(".stage-hint").textContent = text || "Drag to turn · scroll to zoom";
   }
   /* the movement sits behind the dial, so show it while it is being chosen */
   function autoLook() {
@@ -810,12 +873,19 @@
       cam.zoom = clamp(cam.zoom * Math.exp(-e.deltaY * 0.0012), 0.6, 3.2);
       drawCam();
     }, { passive: false });
-    window.addEventListener("resize", spreadLayers);
+    window.addEventListener("resize", function () {
+      spreadLayers();
+      if (three) three.setZoom(!isNarrow());
+    });
+    [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
+      b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
+    });
 
     [].forEach.call(document.querySelectorAll("[data-light]"), function (b) {
       b.addEventListener("click", function () {
         var light = b.getAttribute("data-light");
         $("stage").setAttribute("data-backdrop", light);
+        if (three) three.setBackdrop(light === "light");
         [].forEach.call(document.querySelectorAll("[data-light]"), function (x) {
           x.setAttribute("aria-pressed", String(x === b));
         });

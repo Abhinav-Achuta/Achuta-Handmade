@@ -140,7 +140,14 @@
 .plate div{ display:flex; justify-content:space-between; gap:1.4rem; }
 .plate dt{ color:var(--bone-6); }
 .plate dd{ font-variant-numeric:tabular-nums; }
-.stage-light{ position:absolute; top:1rem; right:1rem; z-index:2; }
+.stage-top{ position:absolute; top:1rem; right:1rem; z-index:2; display:flex; flex-direction:column; align-items:flex-end; gap:.5rem; }
+.stage-3d{ position:absolute; inset:0 0 5.5rem; cursor:grab; }
+.stage-3d:active{ cursor:grabbing; }
+.stage-3d canvas{ display:block; }
+.stage.is-3d .stage-view{ visibility:hidden; }
+.stage.is-3d .only-photo, .stage:not(.is-3d) .only-3d{ display:none; }
+.stage.is-loading .stage-view{ visibility:visible; }
+.stage.is-loading .stage-3d{ visibility:hidden; }
 .stage-foot{
   position:absolute; left:0; right:0; bottom:1.1rem; z-index:2;
   display:flex; flex-direction:column; align-items:center; gap:.6rem;
@@ -351,7 +358,8 @@
   .stage-view{ inset:0 0 3.4rem; }
   .plate{ top:.6rem; left:.6rem; padding:.5rem .7rem; font-size:.78rem; gap:.15rem; }
   .plate div{ gap:.8rem; }
-  .stage-light{ top:.6rem; right:.6rem; }
+  .stage-3d{ inset:0 0 3.4rem; }
+  .stage-top{ top:.6rem; right:.6rem; }
   .stage-foot{ bottom:.6rem; }
   .stage-hint, #reset-view{ display:none; }
   .stage-looks .seg-btn{ min-height:40px; padding:0 .72rem; }
