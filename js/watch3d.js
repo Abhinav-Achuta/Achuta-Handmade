@@ -25,8 +25,7 @@
      case      model: { thick: 11 }                  total thickness in mm
      band      model: { kind: "leather", color: "#8f6743" }
                kind: leather | rubber | nato (plus stripe: "#...") | photo
-     handset   model: { shape: "baton", metal: "steel" }   see SHAPES
-     seconds   model: { metal: "steel", tip: "dot" }       see SECONDS
+     handset   model: { shape: "baton", metal: "steel" }   see HAND_SHAPES
    ═══════════════════════════════════════════════════════ */
 import * as T from "./vendor/three.min.js";
 import { PX_PER_MM, loadImage, readPhoto, sampleColor, cutout, caseRelief, strapPhoto } from "./photo3d.js";
@@ -499,7 +498,7 @@ async function makeHands(b, M) {
     g.add(q);
   }
 
-  const s = SECONDS[imgName(b.secondsImg)] || b.secondsModel, sec = new T.Group();
+  const s = SECONDS[imgName(b.secondsImg)], sec = new T.Group();
   if (!s) sec.add(await cutout(b.secondsImg, 0.16));
   else drawSeconds(sec, s, M);
   sec.position.z = DIAL_Z + 1.45;
@@ -801,7 +800,10 @@ export function create(host) {
   function setBurst(b) {
     burst = b;
     for (const k in BURST) slots[k].position.z = BURST[k] * b;
+    clearGlass();
   }
+  /* pulled apart, the crystal faces the lights squarely and would turn white */
+  function clearGlass() { slots.crystal.traverse(o => { if (o.material) o.material.opacity = 0.55 - 0.43 * burst; }); }
   function setView(name, now) {
     view = name;
     const bare = !!VIEWS[name].bare;
@@ -856,7 +858,7 @@ export function create(host) {
     const keys = {
       case: sig(b.case), strap: sig(b.band), movement: sig(b.movement),
       dial: [sig(b.dial), w, b.datewheel && b.datewheel.id, b.movement.specs && b.movement.specs.mov_brand].join("|"),
-      hands: [sig(b.handset), b.secondsImg, JSON.stringify(b.secondsModel), b.gmthand && sig(b.gmthand)].join("|")
+      hands: [sig(b.handset), b.secondsImg, b.gmthand && sig(b.gmthand)].join("|")
     };
     const need = k => cache[k] !== keys[k];
     const caseOf = CASES[b.case.id] || (M => photoCase(b.case, M));
@@ -867,7 +869,7 @@ export function create(host) {
     if (dial) fill("dial", dial);
     if (move) fill("movement", move);
     if (body) {
-      fill("body", body.body); fill("back", body.back); fill("crystal", body.crystal);
+      fill("body", body.body); fill("back", body.back); fill("crystal", body.crystal); clearGlass();
       depth = body.k || 1;
       deep.scale.z = depth;
     }

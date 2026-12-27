@@ -1,7 +1,10 @@
 /* ═══════════════════════════════════════════════════════
    ACHUTA HANDMADE — parts catalogue
    ─────────────────────────────────────────────────────────
-   ADDING A REAL VENDOR PART (e.g. from Nomad Watch Works,
+   THE EASY WAY: open tools/add-part.html. It turns a picture into a
+   part and writes the entry here for you (README.md → 9.3).
+
+   BY HAND — ADDING A REAL VENDOR PART (e.g. from Nomad Watch Works,
    Namoki, Crystaltimes, DLW …):
 
    1. Save a transparent PNG of the part, aligned on the same
@@ -55,6 +58,7 @@
       WITHOUT changing its code index.
    7. vendor + url are shown on the card and included in the
       commission email.
+   8. model (optional) improves the part in 3D: README.md → 9.11.
    ═══════════════════════════════════════════════════════ */
 
 /* ═══ LAYER ORDER ═══

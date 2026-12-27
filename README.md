@@ -46,11 +46,15 @@ js/app.js         landing scroll engine  — LANDING PAGE ONLY
 js/nav.js         mobile menu            — every page
 js/parts-data.js  ★ THE CATALOGUE — parts, prices, rules, layers
 js/builder.js     configurator engine (rarely needs editing)
+js/watch3d.js     the 3D watch; loaded only when someone picks 3D
+js/photo3d.js     turns a part picture into a 3D shape
+js/vendor/        three.js, the 3D library (bundled, nothing to install)
 js/faq.js         FAQ accordions
 
 parts/            one transparent PNG per part (840×1120 shared canvas)
 gallery/          commission photos
 seq/hero|macro|expl   193 frames per film clip (landing scrub)
+tools/add-part.html           ★ ADD A PART: picture in, finished part out (§9.3)
 tools/gen_parts.html          regenerates the drawn part artwork
 tools/alignment-template.png  guide overlay for positioning YOUR photos
 tools/page-template.html      copy this to create a new page
@@ -161,6 +165,8 @@ The engine (js/builder.js) reads it; you almost never edit the engine.
   compatible:   { band: ["band-x-id"] },    // whitelist per category
   incompatible: { seconds: ["sec-x-id"] },  // blacklist per category
 
+  model: { thick: 9.9 },            // how it's built in 3D (optional, see 9.11)
+
   layer: 90 }                       // optional per-part z-order override
 ```
 
@@ -177,6 +183,36 @@ movement — see §9.10. The special seconds part with
 changing its code index.
 
 ### 9.3 Adding / replacing part images
+
+**The easy way: the "Add a part" page.** Run the site (§1), then open
+`http://localhost:8080/tools/add-part.html` in Chrome or Edge.
+
+1. Choose what the part is, and drop in one picture.
+2. The page removes the background, sizes it and centres it. Check it
+   under **On the watch** and **In 3D**; nudge it if it's off.
+3. Fill in the name, price and seller, and tick what it fits.
+4. Press **Add to my site** and choose this folder. It saves the picture
+   into `parts/` and the entry into `js/parts-data.js`.
+5. Refresh the builder, then commit and push.
+
+Safari and Firefox can't save into a folder, so there you get two files
+to move yourself. The page never sends your picture anywhere.
+
+What to photograph, and what one picture can't do:
+
+| Part | Picture | Result in 3D |
+|---|---|---|
+| Dial | front-on, no hands | Best. Looks like the real part. |
+| Leather, rubber, NATO strap | any clear picture | Drawn cleanly in the picture's colour, not a copy of its texture. |
+| Hands | one picture per hand | Good. If they overlap, use a drawn shape. |
+| Case | front-on, no dial or strap | Front is accurate. The side, back and thickness are a guess: enter the real thickness. |
+| Metal bracelet | front-on | Fine from the front. Links and clasp aren't separate parts. |
+
+Pictures taken at an angle, with strong reflections, or with a
+background the same colour as the part need a better photo first. Each
+list holds up to 30 parts, because that's what a build code can store.
+
+**By hand:**
 
 - **Replace:** overwrite the PNG in `/parts` with the same filename.
 - **Add:** transparent PNG on the 840×1120 canvas, then APPEND one
@@ -290,8 +326,10 @@ a category gated on the selected movement.
 - **Swaps can be undone:** picking a part that replaces others shows what
   changed, with an Undo button.
 - **Stage views:** Front, Angle, Dial, Movement and Exploded; drag to turn,
-  scroll to zoom. Settings are in `LOOKS` in builder.js. The parts are
-  flat images set at different depths, so turning is limited on purpose.
+  scroll to zoom. Settings are in `LOOKS` in builder.js. In Photo the parts
+  are flat images set at different depths, so turning is limited on purpose.
+- **Photo / 3D:** 3D turns all the way round and adds Side and Back. If a
+  browser can't show 3D, the page goes back to Photo and says so.
 - **Size plate:** case size is read from the case's `note:`. Write it as
   "38mm case diameter" or "37mm lug-to-lug" and it appears.
 - **Share card:** draws a PNG of the build in the browser, to download.
@@ -327,6 +365,25 @@ toggling movements. New hands: draw them in tools/gen_parts.html in
 the same 128° pose as the stock hand (so they composite identically),
 export to /parts, APPEND to `gmthand` in parts-data.js. The stock red
 hand ships with the NH34, so it's `price: 0` ("Included").
+
+### 9.11 3D models
+
+Every part works in 3D with no extra setup: its picture in `parts/` is
+turned into a shape. `model:` improves on that where one picture isn't
+enough. The Add a part page writes it for you.
+
+```js
+case:    model: { thick: 11 }                 // total thickness in mm
+strap:   model: { kind: "leather",            // leather, rubber, nato or photo
+                  color: "#8f6743", rivets: false }
+         model: { kind: "nato", color: "#17181a", stripe: "#7e868f" }
+hands:   model: { shape: "baton", metal: "steel" }  // steel, rose, gold, onyx or a #colour
+```
+
+Seconds and GMT hands you add are cut out of their picture. The Field
+case is modelled by hand from published sizes. The top of
+`js/watch3d.js` lists which measurements are published, which were read
+off photos, and which are estimates.
 
 ─────────────────────────────────────────────────────────────────────
 

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Add a part — ACHUTA HANDMADE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/builder.css">
+<link rel="stylesheet" href="add-part.css">
+</head>
+<body class="builder-body tool-body">
+
+<header class="tool-head">
+  <h1>Add a part</h1>
+  <p>One picture in, one part on your site. Nothing is uploaded anywhere: it all happens in this browser.</p>
+</header>
+
+<main class="tool">
+  <section class="work" aria-label="Picture and preview">
+    <div class="seg work-tabs" role="group" aria-label="What to show">
+      <button class="seg-btn" type="button" data-tab="edit" aria-pressed="true">Picture</button>
+      <button class="seg-btn" type="button" data-tab="photo" aria-pressed="false">On the watch</button>
+      <button class="seg-btn" type="button" data-tab="3d" aria-pressed="false">In 3D</button>
+    </div>
+
+    <div class="pane" id="pane-edit">
+      <canvas id="edit" width="840" height="840" aria-label="Your picture on the watch template"></canvas>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="image/*">
+        <strong>Drop a picture here, or click to choose one</strong>
+        <span id="drop-tip"></span>
+      </label>
+    </div>
+    <div class="pane" id="pane-photo" hidden><div class="stackup" id="stackup"></div></div>
+    <div class="pane" id="pane-3d" hidden>
+      <div id="three"></div>
+      <div class="seg three-looks" role="group" aria-label="View">
+        <button class="seg-btn" type="button" data-view="front">Front</button>
+        <button class="seg-btn" type="button" data-view="angle">Angle</button>
+        <button class="seg-btn" type="button" data-view="side">Side</button>
+        <button class="seg-btn" type="button" data-view="back">Back</button>
+        <button class="seg-btn" type="button" data-view="dial">Dial</button>
+      </div>
+    </div>
+    <p class="work-msg" id="work-msg" role="status"></p>
+  </section>
+
+  <form class="form" id="form" autocomplete="off">
+    <fieldset>
+      <legend>1. What is it?</legend>
+      <div class="kinds" id="kinds"></div>
+      <p class="help" id="kind-help"></p>
+    </fieldset>
+
+    <fieldset id="fs-pic">
+      <legend>2. The picture</legend>
+      <div class="field" id="f-make" hidden>
+        <label for="make">How should it look?</label>
+        <select id="make"></select>
+      </div>
+      <div id="f-draw" hidden>
+        <div class="row">
+          <div class="field" id="f-shape"><label for="shape">Shape</label><select id="shape"></select></div>
+          <div class="field"><label for="tone" id="tone-label">Colour</label><input type="color" id="tone" value="#8f6743"></div>
+          <div class="field" id="f-stripe"><label for="stripe">Stripes</label><input type="color" id="stripe" value="#7e868f"></div>
+          <label class="check" id="f-rivets"><input type="checkbox" id="rivets"> Metal rivets</label>
+          <label class="check" id="f-stripes"><input type="checkbox" id="stripes"> Striped</label>
+        </div>
+      </div>
+      <div id="f-slot" class="seg" role="group" aria-label="Which hand" hidden>
+        <button class="seg-btn" type="button" data-slot="0" aria-pressed="true">Hour hand</button>
+        <button class="seg-btn" type="button" data-slot="1" aria-pressed="false">Minute hand</button>
+      </div>
+      <div id="f-tune" hidden>
+        <div class="field"><label for="tol">Background removal</label><input type="range" id="tol" min="0" max="100" value="28"></div>
+        <label class="check"><input type="checkbox" id="holes"> Also clear background showing through gaps</label>
+        <label class="check" id="f-punch"><input type="checkbox" id="punch"> Cut out the dial opening</label>
+        <div class="field"><label for="scale">Size</label><input type="range" id="scale" min="-100" max="100" value="0" step="0.5"></div>
+        <div class="field"><label for="rot">Turn</label><input type="range" id="rot" min="-180" max="180" value="0" step="0.5"></div>
+        <div class="row">
+          <button class="btn btn--line" type="button" id="fit">Fit for me</button>
+          <button class="btn btn--line" type="button" id="erase" aria-pressed="false">Eraser</button>
+          <button class="btn btn--quiet" type="button" id="repick">Change picture</button>
+        </div>
+        <p class="help" id="measure"></p>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>3. The details</legend>
+      <div class="field"><label for="name">Name</label><input id="name" type="text" required></div>
+      <div class="row">
+        <div class="field"><label for="vendor">Seller</label><input id="vendor" type="text"></div>
+        <div class="field short"><label for="price">Price ($)</label><input id="price" type="number" min="0" step="1"></div>
+      </div>
+      <div class="field"><label for="url">Seller’s page</label><input id="url" type="url"></div>
+      <div class="field"><label for="tags">Styles, with commas between</label><input id="tags" type="text"></div>
+      <div class="field"><label for="note">Note on the card</label><input id="note" type="text"></div>
+      <div class="row" id="f-case">
+        <div class="field short"><label for="thick">Thickness (mm)</label><input id="thick" type="number" min="6" max="18" step="0.1" value="11"></div>
+      </div>
+      <div class="field" id="f-family"><label for="family">Works with</label>
+        <select id="family"><option value="nh">NH movements (automatic)</option><option value="vh">VH movements (quartz)</option><option value="both">Both</option></select></div>
+      <div id="f-move">
+        <div class="field"><label for="calendar">Date display</label>
+          <select id="calendar"><option value="">None</option><option value="date">Date</option><option value="daydate">Day and date</option><option value="date,gmt">Date and GMT hand</option></select></div>
+        <div class="field short"><label for="bps">Beats per second</label><input id="bps" type="number" min="1" max="10" value="6"></div>
+      </div>
+      <div class="field" id="f-dialmm"><label for="dialmm">Dial size (mm)</label><input id="dialmm" type="number" step="0.1" value="28.5"></div>
+      <div class="field"><label for="group">Colour of an existing part?</label>
+        <select id="group"></select></div>
+      <div class="field" id="f-swatch" hidden><label for="swatch">Colour dot</label><input id="swatch" type="color" value="#cfd2d6"></div>
+      <div id="f-fits"><p class="label" id="fits-label"></p><div class="fits" id="fits"></div></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>4. Add it</legend>
+      <div class="row">
+        <button class="btn btn--gold" type="submit" id="add">Add to my site</button>
+        <button class="btn btn--line" type="button" id="download">Download instead</button>
+      </div>
+      <p class="help" id="add-help"></p>
+      <p class="result" id="result" role="status"></p>
+    </fieldset>
+  </form>
+</main>
+
+<script src="../js/parts-data.js"></script>
+<script type="module" src="add-part.js"></script>
+</body>
+</html>
