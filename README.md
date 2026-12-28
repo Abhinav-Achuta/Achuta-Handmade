@@ -328,8 +328,10 @@ a category gated on the selected movement.
 - **Stage views:** Front, Angle, Dial, Movement and Exploded; drag to turn,
   scroll to zoom. Settings are in `LOOKS` in builder.js. In Photo the parts
   are flat images set at different depths, so turning is limited on purpose.
-- **Photo / 3D:** 3D turns all the way round and adds Side and Back. If a
-  browser can't show 3D, the page goes back to Photo and says so.
+- **Photo / 3D:** the page opens in 3D, which turns all the way round and
+  adds Side and Back. If a visitor's device can't run 3D smoothly, it opens
+  in Photo instead. To open in Photo for everyone, remove the `openIn3D();`
+  line near the end of builder.js.
 - **Size plate:** case size is read from the case's `note:`. Write it as
   "38mm case diameter" or "37mm lug-to-lug" and it appears.
 - **Share card:** draws a PNG of the build in the browser, to download.

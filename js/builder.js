@@ -788,7 +788,17 @@
       toast("This build couldn’t be shown in 3D, so here is the photo view.");
     });
   }
-  function setMode(mode) {
+  /* the page opens in 3D; visitors whose device can't run it smoothly get the photo view */
+  function openIn3D() {
+    var gl = null;
+    try { gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true }); } catch (e) { /* photo view */ }
+    if (!gl) return;
+    var lose = gl.getExtension("WEBGL_lose_context");
+    if (lose) lose.loseContext();
+    setMode("3d", true);
+  }
+  /* auto: opened by the page, not by a click, so a failure goes to Photo without a message */
+  function setMode(mode, auto) {
     in3D = mode === "3d";
     var stage = $("stage");
     [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
@@ -820,7 +830,7 @@
       console.error(e);
       loading3D = null;
       setMode("photo");
-      toast(why3DFailed());
+      if (!auto || location.protocol === "file:") toast(why3DFailed());
     });
   }
   function why3DFailed() {
@@ -1182,6 +1192,7 @@
   syncSweep();
   apply();
   setLook("front");
+  openIn3D();
   lintRules();
 
   /* owner hook: tweak PARTS in the console, then ACHUTA.refresh() */
