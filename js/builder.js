@@ -626,7 +626,7 @@
     undo.onclick = function () { state = before; apply(); hideToast(); };
     $("toast").classList.add("on");
     clearTimeout(toastT);
-    toastT = setTimeout(hideToast, before ? 7000 : 3000);
+    toastT = setTimeout(hideToast, before ? 7000 : Math.max(3000, text.length * 75));
   }
   function hideToast() { $("toast").classList.remove("on"); }
 
@@ -820,8 +820,15 @@
       console.error(e);
       loading3D = null;
       setMode("photo");
-      toast("3D isn’t available in this browser.");
+      toast(why3DFailed());
     });
+  }
+  function why3DFailed() {
+    if (location.protocol === "file:") return "3D needs the site’s web address. It can’t load when builder.html is opened as a file.";
+    var gl = null;
+    try { gl = document.createElement("canvas").getContext("webgl2"); } catch (e) { /* no 3D graphics */ }
+    if (!gl) return "3D graphics are turned off in this browser. Turn on hardware acceleration in its settings, then restart it.";
+    return "The 3D view didn’t load. Refresh the page and try again.";
   }
   function hint(text) {
     document.querySelector(".stage-hint").textContent = text || "Drag to turn · scroll to zoom";

@@ -391,6 +391,11 @@ off photos, and which are estimates.
 
 - **Seconds hand not moving?** OS "Reduce Motion" is on (that's
   deliberate), or you're viewing cached/old files — hard-refresh.
+- **3D won't open?** Most often the page was opened by double-clicking
+  builder.html; use the server in §1. If the message mentions graphics,
+  turn on hardware acceleration in the browser. If it says 3D didn't
+  load, check that js/watch3d.js, js/photo3d.js and js/vendor/ are there;
+  the browser console names the file that failed.
 - **A rule isn't greying anything?** Open the builder's console — the
   lint tells you what's wrong. Usual cause: `accepts` against a spec
   the target parts never declare → use `compatible:` instead.

@@ -129,6 +129,10 @@
   </form>
 </main>
 
+<script>
+if (location.protocol === "file:") document.querySelector(".tool-head p").textContent =
+  "This page can’t work when it’s opened as a file. In the site folder, run python3 -m http.server 8080, then open http://localhost:8080/tools/add-part.html";
+</script>
 <script src="../js/parts-data.js"></script>
 <script type="module" src="add-part.js"></script>
 </body>
