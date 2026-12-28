@@ -332,9 +332,12 @@ a category gated on the selected movement.
   adds Side and Back. If 3D can't start, the page shows Photo and a line under
   the watch says why. To open in Photo for everyone, change
   `setMode("3d", true)` to `setMode("photo")` near the end of builder.js.
-- **After editing builder.js, builder.css or watch3d.js:** raise the `?v=`
-  number next to its name (in builder.html, or in builder.js for watch3d.js),
-  so returning visitors get the new file instead of a saved old one.
+- **Published a change but still see the old page?** Cloudflare tells
+  browsers to keep the site's js and css for 4 hours. Raise the `?v=` number
+  next to the file you changed (parts-data.js, builder.js and builder.css are
+  in builder.html; watch3d.js is in builder.js) and everyone gets it at once.
+  To stop needing that, set Browser Cache TTL to "Respect Existing Headers"
+  in Cloudflare, under Caching > Configuration.
 - **Size plate:** case size is read from the case's `note:`. Write it as
   "38mm case diameter" or "37mm lug-to-lug" and it appears.
 - **Share card:** draws a PNG of the build in the browser, to download.
