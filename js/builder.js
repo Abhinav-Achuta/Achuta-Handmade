@@ -788,16 +788,8 @@
       toast("This build couldn’t be shown in 3D, so here is the photo view.");
     });
   }
-  /* the page opens in 3D; visitors whose device can't run it smoothly get the photo view */
-  function openIn3D() {
-    var gl = null;
-    try { gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true }); } catch (e) { /* photo view */ }
-    if (!gl) return;
-    var lose = gl.getExtension("WEBGL_lose_context");
-    if (lose) lose.loseContext();
-    setMode("3d", true);
-  }
-  /* auto: opened by the page, not by a click, so a failure goes to Photo without a message */
+  /* auto: opened by the page, not by a click, so a failure goes to Photo with a
+     quiet line under the watch instead of a pop-up */
   function setMode(mode, auto) {
     in3D = mode === "3d";
     var stage = $("stage");
@@ -815,7 +807,7 @@
     }
     stage.classList.add("is-loading");                /* the photo stays up until the model is ready */
     hint("Loading 3D…");
-    loading3D = loading3D || import("./watch3d.js").then(function (m) {
+    loading3D = loading3D || import("./watch3d.js?v=5").then(function (m) {
       three = m.create($("stage-3d"));
       three.setBackdrop(stage.getAttribute("data-backdrop") === "light");
     });
@@ -830,7 +822,8 @@
       console.error(e);
       loading3D = null;
       setMode("photo");
-      if (!auto || location.protocol === "file:") toast(why3DFailed());
+      if (auto) hint("Photo view. " + why3DFailed(), true);
+      else toast(why3DFailed());
     });
   }
   function why3DFailed() {
@@ -840,8 +833,10 @@
     if (!gl) return "3D graphics are turned off in this browser. Turn on hardware acceleration in its settings, then restart it.";
     return "The 3D view didn’t load. Refresh the page and try again.";
   }
-  function hint(text) {
-    document.querySelector(".stage-hint").textContent = text || "Drag to turn · scroll to zoom";
+  function hint(text, keep) {
+    var h = document.querySelector(".stage-hint");
+    h.textContent = text || "Drag to turn · scroll to zoom";
+    h.classList.toggle("is-note", !!keep);            /* notes show on phones too */
   }
   /* the movement sits behind the dial, so show it while it is being chosen */
   function autoLook() {
@@ -1192,7 +1187,7 @@
   syncSweep();
   apply();
   setLook("front");
-  openIn3D();
+  setMode("3d", true);                                /* the page opens in 3D; "photo" here opens it in Photo */
   lintRules();
 
   /* owner hook: tweak PARTS in the console, then ACHUTA.refresh() */

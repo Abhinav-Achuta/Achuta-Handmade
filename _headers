@@ -11,3 +11,10 @@
 
 /gallery/*
   Cache-Control: public, max-age=604800
+
+# Code and catalogue: browsers check for a newer copy on every visit.
+/js/*
+  Cache-Control: no-cache
+
+/css/*
+  Cache-Control: no-cache

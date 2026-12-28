@@ -329,9 +329,12 @@ a category gated on the selected movement.
   scroll to zoom. Settings are in `LOOKS` in builder.js. In Photo the parts
   are flat images set at different depths, so turning is limited on purpose.
 - **Photo / 3D:** the page opens in 3D, which turns all the way round and
-  adds Side and Back. If a visitor's device can't run 3D smoothly, it opens
-  in Photo instead. To open in Photo for everyone, remove the `openIn3D();`
-  line near the end of builder.js.
+  adds Side and Back. If 3D can't start, the page shows Photo and a line under
+  the watch says why. To open in Photo for everyone, change
+  `setMode("3d", true)` to `setMode("photo")` near the end of builder.js.
+- **After editing builder.js, builder.css or watch3d.js:** raise the `?v=`
+  number next to its name (in builder.html, or in builder.js for watch3d.js),
+  so returning visitors get the new file instead of a saved old one.
 - **Size plate:** case size is read from the case's `note:`. Write it as
   "38mm case diameter" or "37mm lug-to-lug" and it appears.
 - **Share card:** draws a PNG of the build in the browser, to download.

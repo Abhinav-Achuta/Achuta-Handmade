@@ -361,7 +361,7 @@
   .stage-3d{ inset:0 0 3.4rem; }
   .stage-top{ top:.6rem; right:.6rem; }
   .stage-foot{ bottom:.6rem; }
-  .stage-hint, #reset-view{ display:none; }
+  .stage-hint:not(.is-note), #reset-view{ display:none; }
   .stage-looks .seg-btn{ min-height:40px; padding:0 .72rem; }
 
   .panel{ display:block; border-left:none; border-top:1px solid var(--line); }
