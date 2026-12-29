@@ -56,6 +56,9 @@
       (matchesHandset: true) renders that image and follows the handset
       live; featured: true floats a part to the front of its grid
       WITHOUT changing its code index.
+      switches: ["movement"] lets a part change the movement to one it
+      fits, with an Undo; showAllOnly: true keeps it behind "Show all"
+      until then. The VH handsets use both.
    7. vendor + url are shown on the card and included in the
       commission email.
    8. model (optional) improves the part in 3D: README.md → 9.11.
@@ -255,20 +258,20 @@ var PARTS = {
       tags: ["Baton", "silver", "LUME"], img: "parts/hs-silver-baton-vh31.png",
       group: "baton-vh31", swatch: "#cfd2d6",
       includedSeconds: "parts/sec-silver-baton-vh31.png",
-      accepts: { mov_brand: "vh" } },
+      accepts: { mov_brand: "vh" }, switches: ["movement"], showAllOnly: true },
     { id: "hs-baton-rose-gold-vh31", price: 16,     name: "Baton · rose gold", vendor: "Mosberg", url: "",
       tags: ["Baton", "Rose gold", "LUME"], img: "parts/hs-rose-gold-baton-vh31.png",
       group: "baton-vh31", swatch: "#c98a5f",
       includedSeconds: "parts/sec-rose-gold-baton-vh31.png",
-      accepts: { mov_brand: "vh" } },
+      accepts: { mov_brand: "vh" }, switches: ["movement"], showAllOnly: true },
     { id: "hs-mercedes-silver-vh31", price: 5,     name: "Mercedes · silver", vendor: "ACHUTA stock", url: "",
       tags: ["mercedes", "silver", "LUME"], img: "parts/hs-mercedes-silver-vh31.png",
       includedSeconds: "parts/sec-mercedes-blue-vh31.png",
-      accepts: { mov_brand: "vh" } },
+      accepts: { mov_brand: "vh" }, switches: ["movement"], showAllOnly: true },
     { id: "hs-field-spec-silver-vh31", price: 10,     name: "Field spec · silver", vendor: "ACHUTA stock", url: "https://www.aliexpress.us/item/3256813409053979.html?spm=a2g0o.productlist.main.12.5592127cf25Efk&aem_p4p_detail=20261122081156713274735075430002317627&algo_pvid=4f8dbe5e-cd06-4e6c-9eb0-4bd416971253&algo_exp_id=4f8dbe5e-cd06-4e6c-9eb0-4bd416971253-11&pdp_ext_f=%7B%22order%22%3A%221%22%2C%22eval%22%3A%221%22%2C%22fromPage%22%3A%22search%22%7D&pdp_npi=6%40dis%21USD%219.16%211.16%21%21%2160.81%217.69%21%402101de2517953639168574744e10fb%2112000061590098729%21sea%21US%210%21ABX%211%210%21n_tag%3A-29910%3Bd%3Acabee242%3Bm03_new_user%3A-29895%3BpisId%3A5000000218165384&curPageLogUid=MnGDmzAKwL3p&utparam-url=scene%3Asearch%7Cquery_from%3A%7Cx_object_id%3A1005013595368731%7C_p_origin_prod%3A&search_p4p_id=20261122081156713274735075430002317627_3",
       tags: ["Field", "silver", "LUME"], img: "parts/hs-field-spec-silver-vh31.png",
       includedSeconds: "parts/sec-field-spec-silver-vh31.png",
-      accepts: { mov_brand: "vh" } },
+      accepts: { mov_brand: "vh" }, switches: ["movement"], showAllOnly: true },
   ],
 
   seconds: [

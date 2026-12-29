@@ -165,6 +165,7 @@ The engine (js/builder.js) reads it; you almost never edit the engine.
   compatible:   { band: ["band-x-id"] },    // whitelist per category
   incompatible: { seconds: ["sec-x-id"] },  // blacklist per category
   switches: ["movement"],                   // picking this part may change these to fit
+  showAllOnly: true,                        // with switches: stays behind "Show all" until it fits
 
   model: { thick: 9.9 },            // how it's built in 3D (optional, see 9.11)
 

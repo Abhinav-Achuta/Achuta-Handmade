@@ -172,7 +172,7 @@
       var r = conflictIn(s, c.id, PARTS[c.id][s[c.id]]);
       if (r) { pending[c.id] = true; firstWhy[c.id] = r; any = true; }
     });
-    if (!any) return { state: s, swaps: swaps };
+    if (!any) return { state: s, swaps: swaps, switched: moved.length > 0 };
 
     for (var ci = first + 1; ci < CATS.length; ci++) {
       var cid = CATS[ci].id;
@@ -197,7 +197,7 @@
       if (prev) prev.to = pick; else swaps.push({ cat: cid, from: s[cid], to: pick });
       s[cid] = pick;
     }
-    return { state: s, swaps: swaps };
+    return { state: s, swaps: swaps, switched: moved.length > 0 };
   }
   function swapText(swaps) {
     return swaps.map(function (w) {
@@ -521,7 +521,9 @@
     var parts = PARTS[catId], sel = state[catId];
     var plans = parts.map(function (p, i) { return i === sel ? { state: state, swaps: [] } : planChoice(catId, i); });
     var units = cardUnits(catId).map(function (u) {
-      u.fits = u.members.filter(function (i) { return !plans[i].err; });
+      /* showAllOnly parts that would change the build wait behind "Show all" */
+      u.fits = u.members.filter(function (i) { return !plans[i].err && !(parts[i].showAllOnly && plans[i].switched); });
+      u.late = !u.fits.length && u.members.some(function (i) { return !plans[i].err; });
       return u;
     });
 
@@ -547,9 +549,10 @@
     var shown = units.filter(function (u) {
       return (!onlyFits || u.fits.length) && (!f || (onlyFits ? u.fits : u.members).some(function (i) { return hasTag(parts[i], f); }));
     });
-    /* parts that fit come first; ties keep catalogue order */
+    /* parts that fit come first, then those behind "Show all"; ties keep catalogue order */
     shown = shown.filter(function (u) { return u.fits.length; })
-      .concat(shown.filter(function (u) { return !u.fits.length; }));
+      .concat(shown.filter(function (u) { return u.late; }))
+      .concat(shown.filter(function (u) { return !u.fits.length && !u.late; }));
 
     var grid = $("grid");
     var focusKey = document.activeElement && grid.contains(document.activeElement)
@@ -561,12 +564,19 @@
       if (back) back.focus({ preventScroll: true });
     }
 
-    var hiddenN = onlyFits ? units.filter(function (u) { return !u.fits.length; }).length : 0;
+    var hidden = onlyFits ? units.filter(function (u) { return !u.fits.length; }) : [], hiddenN = hidden.length;
+    var allLate = hidden.every(function (u) { return u.late; });
     $("hidden-note").hidden = !hiddenN;
-    $("hidden-text").textContent = hiddenN === 1
+    $("hidden-text").textContent = allLate
+      ? hiddenN + " more " + (hiddenN === 1 ? "needs" : "need") + " a different " + lateNeeds(hidden, parts) + "." : hiddenN === 1
       ? "1 more doesn’t fit this build." : hiddenN + " more don’t fit this build.";
   }
 
+  /* "movement", for the line above "Show all" */
+  function lateNeeds(units, parts) {
+    var p = units.length && parts[units[0].members[0]];
+    return p && p.switches ? catById(p.switches[0]).name.toLowerCase() : "part";
+  }
   function buildCard(catId, u, plans, f) {
     var parts = PARTS[catId], sel = state[catId];
     var inBuild = u.members.indexOf(sel) >= 0;
