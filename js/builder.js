@@ -105,7 +105,9 @@
      Picking a part may automatically swap parts in categories listed
      AFTER it in CATS (e.g. a new case swaps the band/dial/movement
      for ones that fit). Conflicts with categories listed BEFORE it
-     still grey the part out (e.g. a band that doesn't fit the case).
+     still grey the part out (e.g. a band that doesn't fit the case),
+     unless the part lists that category in switches: (e.g. the open
+     heart dial has switches: ["movement"], so it brings its movement).
      Returns { state, swaps:[{cat, from, to}] } or { err: reason }. */
   function catIndex(id) {
     for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return i;
@@ -139,24 +141,40 @@
     s[catId] = i;
     var P = PARTS[catId][i], at = catIndex(catId);
 
-    /* hard conflicts: categories that rank above this one never move */
+    /* categories this part may switch although they rank above it */
+    var moved = [], first = at;
+    (P.switches || []).forEach(function (cid) {
+      if (!compatReason(catId, P, cid, PARTS[cid][s[cid]])) return;
+      var ci = catIndex(cid), skip = {};
+      CATS.forEach(function (c, j) { if (j > ci && c.id !== catId) skip[c.id] = true; });
+      for (var j = 0; j < PARTS[cid].length; j++) {
+        if (conflictIn(s, cid, PARTS[cid][j], skip)) continue;
+        moved.push({ cat: cid, from: s[cid], to: j });
+        s[cid] = j;
+        first = Math.min(first, ci);
+        return;
+      }
+    });
+    function fixed(c, ci) { return ci <= first || c.id === catId || moved.some(function (w) { return w.cat === c.id; }); }
+
+    /* hard conflicts: other categories that rank above this one never move */
     var above = {};
     CATS.forEach(function (c, ci) { if (ci > at) above[c.id] = true; });
     var hard = conflictIn(s, catId, P, above);
     if (hard) return { err: hard };
 
-    var swaps = matchSeconds(s, catId, P);
+    var swaps = moved.concat(matchSeconds(s, catId, P));
 
     /* later categories whose current part no longer fits */
     var pending = {}, firstWhy = {}, any = false;
     CATS.forEach(function (c, ci) {
-      if (ci <= at) return;
+      if (fixed(c, ci)) return;
       var r = conflictIn(s, c.id, PARTS[c.id][s[c.id]]);
       if (r) { pending[c.id] = true; firstWhy[c.id] = r; any = true; }
     });
     if (!any) return { state: s, swaps: swaps };
 
-    for (var ci = at + 1; ci < CATS.length; ci++) {
+    for (var ci = first + 1; ci < CATS.length; ci++) {
       var cid = CATS[ci].id;
       if (!pending[cid]) continue;
       delete pending[cid];

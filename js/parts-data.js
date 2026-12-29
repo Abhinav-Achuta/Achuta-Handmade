@@ -178,7 +178,7 @@ var PARTS = {
     // Openheart hammered
     { id: "dial-openheart-hammered-green", price: 58,  name: "Open heart Hammered Pattern - Green", vendor: "dialmaker.shop", url: "",
       tags: ["Open Heart", "Textured"], img: "parts/dial-openheart-hammered-green.png", note: "ø 28.5 mm", specs: { dial_mm: 28.5 },
-      compatible: { movement: ["mov-nh38"] } },   /* the balance wheel only shows on the NH38 */
+      compatible: { movement: ["mov-nh38"] }, switches: ["movement"] },   /* the balance wheel only shows on the NH38, so picking this dial switches to it */
 
     // Pilot
     { id: "dial-blue-green-pilot", price: 25, name: "Vintage Pilot blue-green", vendor: "ACHUTA stock", url: "",

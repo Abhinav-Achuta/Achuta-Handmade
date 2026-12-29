@@ -164,6 +164,7 @@ The engine (js/builder.js) reads it; you almost never edit the engine.
   accepts:  { dial_mm: { max: 28.5 } },     // limits it puts on others
   compatible:   { band: ["band-x-id"] },    // whitelist per category
   incompatible: { seconds: ["sec-x-id"] },  // blacklist per category
+  switches: ["movement"],                   // picking this part may change these to fit
 
   model: { thick: 9.9 },            // how it's built in 3D (optional, see 9.11)
 
