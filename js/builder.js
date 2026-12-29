@@ -807,7 +807,7 @@
     }
     stage.classList.add("is-loading");                /* the photo stays up until the model is ready */
     hint("Loading 3D…");
-    loading3D = loading3D || import("./watch3d.js?v=5").then(function (m) {
+    loading3D = loading3D || import("./watch3d.js?v=6").then(function (m) {
       three = m.create($("stage-3d"));
       three.setBackdrop(stage.getAttribute("data-backdrop") === "light");
     });

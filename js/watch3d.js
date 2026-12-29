@@ -28,7 +28,7 @@
      handset   model: { shape: "baton", metal: "steel" }   see HAND_SHAPES
    ═══════════════════════════════════════════════════════ */
 import * as T from "./vendor/three.min.js";
-import { PX_PER_MM, loadImage, readPhoto, sampleColor, cutout, caseRelief, strapPhoto } from "./photo3d.js";
+import { PX_PER_MM, loadImage, readPhoto, outlines, sampleColor, cutout, caseRelief, strapPhoto } from "./photo3d.js";
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 
@@ -368,7 +368,7 @@ function drawField(d, b, layer, size) {
 }
 async function makeDial(b, M) {
   const g = new T.Group(), d = DRAWN_DIALS[b.dial.id];
-  let mat;
+  let mat, holes = [];
   if (d) {
     if (document.fonts) await document.fonts.load("500 40px Jost").catch(() => {});
     mat = new T.MeshStandardMaterial({
@@ -389,12 +389,23 @@ async function makeDial(b, M) {
       x.drawImage(im, cx - r, cy - r, 2 * r, 2 * r, 0, 0, w, w);
       dateWindow(x, w / (DIAL_R * 2), b);
     });
-    mat = new T.MeshStandardMaterial({ map: texture(c, true), roughness: 0.5, metalness: 0.15, alphaTest: 0.5 });
+    mat = new T.MeshStandardMaterial({ map: texture(c, true), roughness: 0.5, metalness: 0.15, alphaTest: 0.5, alphaToCoverage: true });
+    /* cut-outs such as an open heart go right through, so the movement shows */
+    const mm = PX_PER_MM * k, grow = DIAL_R * mm / r, ox = (cx - im.width / 2) / mm, oy = (im.height / 2 - cy) / mm;
+    const loops = outlines(await readPhoto(b.dial.img), 0.4);
+    holes = loops.filter(l => Math.sign(l.area) !== Math.sign(loops[0].area))
+      .map(l => l.pts.map(q => new T.Vector2((q[0] - ox) * grow, (q[1] - oy) * grow)))
+      .filter(l => l.every(q => q.length() < DIAL_R - 0.1));
   }
   const face = new T.Mesh(new T.CircleGeometry(DIAL_R, 128), mat);
   face.position.z = DIAL_Z;
   face.receiveShadow = true;
-  g.add(face, turned([[DIAL_R, DIAL_Z], [DIAL_R, DIAL_Z - 0.4], [1, DIAL_Z - 0.4]], M.brass));
+  const plate = new T.Shape().absarc(0, 0, DIAL_R, 0, TAU, false);
+  plate.holes = holes.map(h => new T.Path(h));
+  const back = new T.Mesh(new T.ExtrudeGeometry(plate, { depth: 0.38, bevelEnabled: false, curveSegments: 128 }), M.brass);
+  back.position.z = DIAL_Z - 0.4;
+  back.castShadow = holes.length > 0;
+  g.add(face, back);
   return g;
 }
 
@@ -408,6 +419,7 @@ async function makeMovement(b, M) {
   });
   const face = new T.Mesh(new T.CircleGeometry(R, 96), new T.MeshStandardMaterial({ map: texture(c, true), roughness: 0.45, metalness: 0.35 }));
   face.position.z = top;
+  face.receiveShadow = true;
   g.add(face, turned([[R, top], [R, top - 2.2], [13.7, top - 2.2]], M.plastic, 96));
   g.add(turned([[13.7, top - 2.2], [13.7, top - 3.9], [0, top - 3.9]], [M.satin, M.satin], 96));
   /* back: plain bridges and the half-moon winding weight (estimated) */
